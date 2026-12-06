@@ -89,6 +89,26 @@ export function noJumpWords(body: JumpBody, kind: JumpKind): string {
   return `${body} does not ${what} here in the coming year.`;
 }
 
+/**
+ * What a "does not rise" note was true of (Sol's review of #57, DEC-038): the
+ * station, and the displayed instant as the viewer set it, an offset while
+ * live and a pin while held. The live clock moving on leaves both alone, so a
+ * note survives the ticking second; a new station, SET TIME, a step, NOW, a
+ * scrub or a freeze changes one, and the note no longer answers anything.
+ */
+export interface JumpContext {
+  readonly lat: number;
+  readonly lon: number;
+  readonly offsetMillis: number;
+  readonly frozenAt: number | null;
+}
+
+/** True when a note made in `noted` is stale in `now`; no note is never stale. */
+export function jumpNoteStale(noted: JumpContext | null, now: JumpContext): boolean {
+  return noted !== null && (noted.lat !== now.lat || noted.lon !== now.lon
+    || noted.offsetMillis !== now.offsetMillis || noted.frozenAt !== now.frozenAt);
+}
+
 /** Display order and labels for the control strip, finest first. The second
  * and the minute are on the rail because Parker asked for them there
  * (REQ-017): "I still need to be able to move the time by the minutes and

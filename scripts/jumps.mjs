@@ -169,6 +169,42 @@ try {
     await fd.locator('.jump[data-jump="rise"]').scrollIntoViewIfNeeded();
     await shot(far.page, `${vp.name}-planets-nowhere.png`);
     say("85°S in 2029: Saturn's RISE says so in words and leaves the dial where it was");
+
+    /* ————— 5. the note answers only its station and instant (Sol, #57; DEC-038) —————
+       Sol's steps: with the note showing, go to Stargazer, move the station to
+       40°N, come back. Saturn is still open, its readouts are 40°N's, and a
+       note about 85°S beside them would contradict them. */
+    const tab = (label) => far.page.getByRole("tab", { name: label, exact: true });
+    await tab("Stargazer").click();
+    await far.page.locator("#station").click();
+    await far.page.locator("#lat-in").fill("40");
+    await far.page.locator("#lon-in").fill("0");
+    await far.page.locator("#set-station").click();
+    await tab("Planets").click();
+    await fd.waitFor({ state: "visible" });
+    await settle(far.page);
+    assert.equal(await note.isVisible(), false,
+      `${vp.name}: after moving to 40°N the 85°S note still reads "${await note.textContent()}"`);
+    say("a new station clears the note made at the old one");
+    // And SET TIME: back at 85°S, the note again, then a typed date.
+    await tab("Stargazer").click();
+    await far.page.locator("#station").click();
+    await far.page.locator("#lat-in").fill("-85");
+    await far.page.locator("#lon-in").fill("0");
+    await far.page.locator("#set-station").click();
+    await tab("Planets").click();
+    await fd.locator('.jump[data-jump="rise"]').click();
+    await settle(far.page);
+    assert.equal(await note.isVisible(), true, `${vp.name}: the note is back at 85°S`);
+    await tab("Stargazer").click();
+    await far.page.locator("#time-toggle").click();
+    await far.page.locator("#time-input").fill("2029-06-15T12:00:30");
+    await far.page.locator("#time-input").dispatchEvent("change");
+    await tab("Planets").click();
+    await settle(far.page);
+    assert.equal(await note.isVisible(), false,
+      `${vp.name}: after SET TIME the note made at the old instant still reads "${await note.textContent()}"`);
+    say("SET TIME clears the note made at the old instant");
     assert.deepEqual(far.errors, [], `${vp.name}: page errors`);
     await far.context.close();
   }
