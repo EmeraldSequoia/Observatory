@@ -237,14 +237,13 @@
     .station-toggle:hover{border-bottom-color:var(--ink-mid)}
     #station-bay{position:relative}
     .station-toggle::after{content:"";position:absolute;left:0;right:0;top:0;height:44px}
-    .stationbar{display:none;gap:4px;margin-top:7px;flex-wrap:wrap}
-    .bay.open .stationbar{display:flex}
-    /* The fields and their two buttons stand 32px tall (DEC-053): the editor
-       shares a bay with the moon's readout, so 44px here would push the rail
-       down every time it opens; 32 clears the 24px floor with room. A focused
-       field keeps the page's gold focus ring — the old `outline:none` left a
-       keyboard user with only a border changing shade. */
-    .stationbar input{font-family:var(--mono);font-size:12px;width:66px;text-align:right;
+    /* Keep the editor below all three readouts, with room for full city names. */
+    .stationbar{display:none;gap:8px;flex-wrap:wrap;padding:8px 0}
+    .stationbar.open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+    .stationbar .citysearch,.stationbar .citycredit{grid-column:1/-1}
+    .stationbar label{font:14px var(--serif);color:var(--ink-mid)}
+    .stationbar input,.stationbar button{min-height:44px}
+    .stationbar input{font-family:var(--mono);font-size:16px;width:100%;min-width:0;text-align:right;
       color:var(--ink-hi);background:transparent;border:1px solid var(--ink-low);
       padding:8px 6px}
     .stationbar input:focus{border-color:var(--ink-mid)}
@@ -254,12 +253,7 @@
     /* Offsets count from the padding box, so -3px is 2px past the 1px border. */
     .stationbar button::after{content:"";position:absolute;inset:-3px}
     .stationbar button:hover{color:var(--ink-hi);border-color:var(--ink-mid)}
-    /* City search (DEC-060): the first thing in the station editor, because a
-       name is what most people know of where they are. The list is bundled,
-       so it answers as fast as the reader types, online or not. The field and
-       each result are full 44px targets (DEC-048/053): unlike the coordinate
-       fields, they are the editor's main road, and the list sits in the flow
-       of the open bay rather than floating over the moon's readout. */
+    /* City search and results stay in the normal flow above coordinates. */
     .citysearch{flex:1 1 100%;min-width:0}
     .stationbar .citysearch input{width:100%;min-height:44px;text-align:left;
       font-family:var(--serif);font-size:16px;padding:10px 8px}
@@ -893,24 +887,24 @@
           <button class="v station-toggle" id="station" aria-expanded="false"
             aria-controls="stationbar sites" title="Change station">—</button>
           <div class="s"><b id="timeline">—</b> <span class="zone" id="zone"></span></div>
-          <div class="stationbar" id="stationbar">
-            <div class="citysearch">
-              <input id="city-in" type="search" role="combobox" aria-autocomplete="list"
-                aria-expanded="false" aria-controls="city-list" aria-label="Search for a city"
-                placeholder="City" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search">
-              <ul id="city-list" role="listbox" aria-label="Cities" hidden></ul>
-            </div>
-            <input id="lat-in" inputmode="decimal" autocomplete="off" aria-label="Latitude">
-            <input id="lon-in" inputmode="decimal" autocomplete="off" aria-label="Longitude">
-            <button id="set-station">SET</button>
-            <button id="locate">LOCATE</button>
-            <a class="pcredit citycredit" id="city-credit" href="cities/ATTRIBUTION.md"
-              target="_blank" rel="noopener">Cities: GeoNames, CC BY 4.0</a>
-          </div>
-          <span id="station-status" role="status" aria-live="polite"></span>
         </div>
       </div>
-      <section id="sites" class="sites" aria-label="Saved sites" hidden>
+        <div class="stationbar" id="stationbar">
+          <div class="citysearch">
+            <input id="city-in" type="search" role="combobox" aria-autocomplete="list"
+              aria-expanded="false" aria-controls="city-list" aria-label="Search for a city"
+              placeholder="City" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search">
+            <ul id="city-list" role="listbox" aria-label="Cities" hidden></ul>
+          </div>
+          <label>Latitude<input id="lat-in" inputmode="decimal" autocomplete="off" aria-label="Latitude"></label>
+          <label>Longitude<input id="lon-in" inputmode="decimal" autocomplete="off" aria-label="Longitude"></label>
+          <button id="set-station">SET</button>
+          <button id="locate">LOCATE</button>
+          <a class="pcredit citycredit" id="city-credit" href="cities/ATTRIBUTION.md"
+            target="_blank" rel="noopener">Cities: GeoNames, CC BY 4.0</a>
+        </div>
+        <span id="station-status" role="status" aria-live="polite"></span>
+        <section id="sites" class="sites" aria-label="Saved sites" hidden>
           <h3>Saved sites</h3>
           <p id="site-current"></p>
           <div class="site-row">

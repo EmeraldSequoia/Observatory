@@ -16,9 +16,10 @@ import contract
 import manual_prepare
 import manual_publish
 import review
-from contract import (is_generated, strip_generated, BUILDER_FAMILIES, CANON, IMAGES, Incomplete, MANUAL_DESCRIPTIONS,
-                      MANUAL_REVIEW_LIMIT, plan_entries, provider_config, read_artifact, relevant, ROUTED_UNKNOWN,
-                      safe_text, strict_json, validate_review)
+from contract import (is_generated, strip_generated, BUILDER_FAMILIES, CANON, FABLE, IMAGES, Incomplete, MANUAL_MARK,
+                      MANUAL_REVIEW_LIMIT, MANUAL_REVIEWERS, MANUAL_SCHEMA, manual_reviewer, plan_entries,
+                      provider_config, read_artifact, relevant, Reviewer, ROUTED_UNKNOWN, safe_text, SCHEMA, SOL,
+                      strict_json, validate_review)
 
 # One reviewer configuration per real family, so every family can be put on the
 # reviewer's side of the independence check (glm has no live reviewer route and
@@ -30,6 +31,11 @@ REVIEWERS = {'openai': ('openai', 'gpt-example'), 'anthropic': ('anthropic', 'cl
 def good_review():
     return {'complete': True, 'summary': 'Reviewed all evidence.', 'findings': [],
             'screenshots': [{'file': name, 'legibility': 'LEGIBLE', 'reason': 'Readable at CSS size.'} for name in IMAGES]}
+
+
+def manual_reply(result=None, reviewer=SOL, head='a' * 40):
+    """A manual reviewer's reply: the review plus who wrote it and which head it judged (DEC-061)."""
+    return {'reviewer': reviewer.id, 'head': head, **(result or good_review())}
 
 
 def artifact(extra=None, width_override=None):
@@ -917,7 +923,9 @@ class ManualModeTests(unittest.TestCase):
         comment = github.comments[0]['body']
         self.assertTrue(comment.startswith(review.MARKER))
         self.assertIn('manual_prepare.py 7 ', comment)
-        self.assertIn(f'-f pr=7 -f sha={"a" * 40} -F review=@reply.json', comment)
+        self.assertIn(f'-f pr=7 -f sha={"a" * 40} -f reviewer=openai/gpt-6.1-sol -F review=@reply.json', comment)
+        self.assertIn('Assigned reviewer: `openai/gpt-6.1-sol`', comment)
+        self.assertIn('GPT-6.1 Sol through Codex', comment)
         self.assertIn('Builder family: `anthropic` (independent of the reviewer).', comment)
         self.assertNotIn('passed', comment.lower())
 
@@ -935,7 +943,7 @@ class ManualModeTests(unittest.TestCase):
         for state in ('success', 'failure'):
             with self.subTest(state=state):
                 github = FakeGitHub()
-                github.statuses = [{'context': review.CHECK, 'state': state, 'description': MANUAL_DESCRIPTIONS[state],
+                github.statuses = [{'context': review.CHECK, 'state': state, 'description': SOL.description(state),
                                     'creator': {'login': 'github-actions[bot]'}}]
                 github.comments = [{'id': 200, 'user': {'login': 'github-actions[bot]'}, 'body': review.MARKER + '\nSol verdict'}]
                 github.artifact = lambda _: (_ for _ in ()).throw(AssertionError('artifact fetched'))
@@ -950,9 +958,12 @@ class ManualModeTests(unittest.TestCase):
         # verdict that a newer status has since replaced are not standing manual verdicts.
         bot = {'login': 'github-actions[bot]'}
         for standing in ([{'context': review.CHECK, 'state': 'success', 'description': 'Review passed; see the review comment.', 'creator': bot}],
-                         [{'context': review.CHECK, 'state': 'success', 'description': MANUAL_DESCRIPTIONS['success'], 'creator': {'login': 'someone'}}],
+                         [{'context': review.CHECK, 'state': 'success', 'description': SOL.description('success'), 'creator': {'login': 'someone'}}],
+                         # The mark alone is not a verdict: the description must be a reviewer's, exactly.
+                         [{'context': review.CHECK, 'state': 'success', 'description': f'Looks fine {MANUAL_MARK}', 'creator': bot}],
+                         [{'context': review.CHECK, 'state': 'success', 'description': SOL.description('failure'), 'creator': bot}],
                          [{'context': review.CHECK, 'state': 'pending', 'description': 'Superseded review; a newer attempt decides.', 'creator': bot},
-                          {'context': review.CHECK, 'state': 'success', 'description': MANUAL_DESCRIPTIONS['success'], 'creator': bot}]):
+                          {'context': review.CHECK, 'state': 'success', 'description': SOL.description('success'), 'creator': bot}]):
             with self.subTest(standing=standing):
                 github = FakeGitHub(); github.statuses = standing
                 self.execute(github)
@@ -963,7 +974,7 @@ class ManualModeTests(unittest.TestCase):
             with self.subTest(failure=failure):
                 github = FakeGitHub()
                 if failure == 'gate': github.run['conclusion'] = 'failure'
-                if failure == 'family': github.pr['body'] = 'Builder-Model-Family: openai\nDEC-036'
+                if failure == 'family': github.pr['body'] = 'Builder-Model-Family: bedrock\nDEC-036'
                 if failure == 'declaration': github.pr['body'] = 'DEC-036'
                 if failure == 'artifact': github.artifact = lambda _: b'bad zip'
                 code, model = self.execute(github)
@@ -998,19 +1009,28 @@ class ManualPrepareTests(unittest.TestCase):
         self.assertEqual((evidence['head'], evidence['base'], evidence['builder_family']), ('a' * 40, 'b' * 40, 'anthropic'))
         self.assertEqual(evidence['source_context'], {'web/src/a.ts': '1: one line'})
         self.assertEqual((meta['pr'], meta['head'], meta['base'], meta['builder_family']), (7, 'a' * 40, 'b' * 40, 'anthropic'))
+        self.assertEqual((meta['reviewer'], meta['reviewer_name'], meta['reviewer_via']), ('openai/gpt-6.1-sol', 'GPT-6.1 Sol', 'Codex'))
         self.assertIn('/actions/runs/10/attempts/1', meta['evidence_run'])
         for name, (width, height) in IMAGES.items():
             self.assertEqual(struct.unpack('>II', (self.out / name).read_bytes()[16:24]), (width, height))
         self.assertEqual(json.loads((self.out / 'manifest.json').read_bytes())['scale'], 'css')
-        # The two texts are byte-for-byte what the reporter hands a model for the same PR.
+        # The two texts are what the reporter hands a model for the same PR, plus the
+        # reviewer binding and nothing else (DEC-061): one last evidence key, one
+        # paragraph of instructions, and the manual schema in place of the model's.
         reporter = FakeGitHub()
         with patch('review.source_context', return_value={'web/src/a.ts': 'one line'}), \
              patch('review.model_request', return_value=json.dumps(good_review())) as model, \
              patch.dict(os.environ, {'REVIEW_PROVIDER': 'google', 'REVIEW_MODEL': 'gemini-example', 'REVIEW_API_KEY': 'k'}):
             review.run_review(reporter, {'workflow_run': copy.deepcopy(reporter.run)})
         _, _, _, sent_instructions, sent_evidence, _ = model.call_args.args
-        self.assertEqual(instructions, sent_instructions)
-        self.assertEqual(evidence_text, sent_evidence)
+        binding = review.identity_instructions(SOL)
+        self.assertEqual(instructions.count(binding), 1)
+        self.assertEqual(instructions.count(json.dumps(MANUAL_SCHEMA)), 1)
+        self.assertEqual(instructions.replace(binding, '').replace(json.dumps(MANUAL_SCHEMA), json.dumps(SCHEMA)), sent_instructions)
+        self.assertEqual(list(evidence)[-1], 'reviewer')
+        self.assertEqual(evidence.pop('reviewer'), 'openai/gpt-6.1-sol')
+        self.assertEqual(json.dumps(evidence, ensure_ascii=False), sent_evidence)
+        self.assertNotIn('"reviewer"', sent_evidence)
 
     def test_prepare_refuses_moved_head_missing_evidence_and_bad_builders(self):
         cases = {
@@ -1021,7 +1041,7 @@ class ManualPrepareTests(unittest.TestCase):
             'evidence run still running': lambda g: g.run.update(status='in_progress', conclusion=None),
             'two builder lines': lambda g: g.pr.update(body='Builder-Model-Family: anthropic\nBuilder-Model-Family: google\nDEC-036'),
             'no builder line': lambda g: g.pr.update(body='DEC-036'),
-            'builder from the manual reviewer family': lambda g: g.pr.update(body='Builder-Model-Family: openai\nDEC-036'),
+            'builder naming a gateway, not a family': lambda g: g.pr.update(body='Builder-Model-Family: opencode-go\nDEC-036'),
             'closed PR': lambda g: g.pr.update(state='closed'),
             'docs-only PR': lambda g: setattr(g, 'changes', [{'filename': 'README.md'}]),
             'bad archive': lambda g: setattr(g, 'artifact', lambda _: b'bad zip'),
@@ -1262,7 +1282,7 @@ class ManualPublishTests(unittest.TestCase):
     RUN_URL = 'https://github.com/Chrisp671/Day-4-Observatory/actions/runs/99'
 
     def inputs(self, result=None, **overrides):
-        base = {'pr': '7', 'sha': 'a' * 40, 'review': json.dumps(result or good_review())}
+        base = {'pr': '7', 'sha': 'a' * 40, 'reviewer': SOL.id, 'review': json.dumps(manual_reply(result))}
         base.update(overrides)
         return base
 
@@ -1295,6 +1315,8 @@ class ManualPublishTests(unittest.TestCase):
         self.publish(github, self.inputs())
         self.assertEqual(len(github.checks), 1)
         self.assertEqual((github.checks[0]['status'], github.checks[0]['conclusion']), ('completed', 'success'))
+        self.assertIsNotNone(review.manual_verdict(github, 'a' * 40, SOL))
+        self.assertIsNone(review.manual_verdict(github, 'a' * 40, FABLE))
         self.assertEqual(len(github.comments), 1)
         self.assertIn('(manual, via Codex)', github.comments[0]['body'])
         self.assertEqual([s['state'] for _, s, _ in self.statuses(github)], ['pending', 'success'])
@@ -1320,7 +1342,7 @@ class ManualPublishTests(unittest.TestCase):
         cases = {
             'malformed JSON': self.inputs(review='{"complete": true,'),
             'duplicate keys': self.inputs(review='{"complete":true,"complete":true}'),
-            'prose around JSON': self.inputs(review='Here is my review: ' + json.dumps(good_review())),
+            'prose around JSON': self.inputs(review='Here is my review: ' + json.dumps(manual_reply())),
             'nonexistent line': self.inputs(blocking_review(line=2)),
             'file outside the source context': self.inputs(blocking_review(file='web/src/other.ts')),
             'uncertain legibility': self.inputs(uncertain),
@@ -1329,9 +1351,9 @@ class ManualPublishTests(unittest.TestCase):
             'sha that is not the head': self.inputs(sha='c' * 40),
             'upper-case sha': self.inputs(sha='A' * 40),
             'short sha': self.inputs(sha='a' * 12),
-            'oversized review': self.inputs(review=json.dumps(good_review()) + ' ' * MANUAL_REVIEW_LIMIT),
+            'oversized review': self.inputs(review=json.dumps(manual_reply()) + ' ' * MANUAL_REVIEW_LIMIT),
             'empty review': self.inputs(review=''),
-            'review as an object': {'pr': '7', 'sha': 'a' * 40, 'review': good_review()},
+            'review as an object': {'pr': '7', 'sha': 'a' * 40, 'reviewer': SOL.id, 'review': manual_reply()},
             'pr with shell text': self.inputs(pr='7; rm -rf /'),
             'pr as a number': self.inputs(pr=7),
             'no inputs': None,
@@ -1413,6 +1435,260 @@ class ManualPublishTests(unittest.TestCase):
         github = FakeGitHub(); github.pr['body'] = f'Builder-Model-Family: {ROUTED_UNKNOWN}\nDEC-036'
         self.publish(github, self.inputs())
         self.assertIn(f'Builder family: `{ROUTED_UNKNOWN}` (independence not established).', github.comments[0]['body'])
+
+
+class TwoWayReviewTests(unittest.TestCase):
+    """DEC-061: the builder line assigns the reviewer, a reviewer never shares the builder's family, and the
+    reviewer's identity is one answer in the evidence, the reply and the dispatch input, or nothing is published."""
+    statuses = ReporterTests.statuses
+    RUN_URL = ManualPublishTests.RUN_URL
+    OPENAI = 'Builder-Model-Family: openai\nDEC-036'
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        self.out = Path(self.tmp.name) / 'out'
+
+    def github(self, body=None):
+        github = FakeGitHub()
+        if body is not None: github.pr['body'] = body
+        return github
+
+    def inputs(self, by=SOL, reply=None, **overrides):
+        base = {'pr': '7', 'sha': 'a' * 40, 'reviewer': by.id,
+                'review': json.dumps(manual_reply(reviewer=by) if reply is None else reply)}
+        base.update(overrides)
+        return base
+
+    def publish(self, github, inputs):
+        with patch('manual_publish.source_context', return_value={'web/src/a.ts': 'one line'}):
+            return manual_publish.publish(github, inputs, self.RUN_URL, 'chrisp671')
+
+    def refused(self, github, inputs, wording=None):
+        with self.assertRaises(Incomplete) as caught:
+            self.publish(github, inputs)
+        self.assertEqual(github.writes, [])
+        self.assertEqual(github.comments, [])
+        if wording:
+            self.assertIn(wording, str(caught.exception))
+
+    def test_openai_builds_go_to_fable_and_every_other_declaration_to_sol(self):
+        self.assertEqual((SOL.id, FABLE.id), ('openai/gpt-6.1-sol', 'anthropic/claude-fable-5-2'))
+        self.assertEqual(MANUAL_REVIEWERS, (SOL, FABLE))
+        expected = {'openai': FABLE, 'anthropic': SOL, 'google': SOL, 'qwen': SOL, 'glm': SOL, ROUTED_UNKNOWN: SOL}
+        self.assertEqual(set(expected), set(BUILDER_FAMILIES) | {ROUTED_UNKNOWN})  # A new family must be routed here on purpose.
+        for declared, reviewer in expected.items():
+            with self.subTest(builder=declared):
+                self.assertEqual(manual_reviewer(f'Builder-Model-Family: {declared}\nDEC-036'), (reviewer, declared))
+        self.assertEqual(manual_reviewer('builder-model-family:  OpenAI \nDEC-036'), (FABLE, 'openai'))
+
+    def test_no_real_family_is_ever_reviewed_by_its_own(self):
+        for family in BUILDER_FAMILIES:
+            with self.subTest(builder=family):
+                reviewer, builder = manual_reviewer(f'Builder-Model-Family: {family}')
+                self.assertNotEqual(reviewer.family, builder)
+        for body in ('DEC-036', 'Builder-Model-Family: bedrock', 'Builder-Model-Family: openai\nBuilder-Model-Family: anthropic',
+                     'Builder-Model-Family: openai/anthropic', 'Builder-Model-Family: Routed-Unknown', 'Builder-Model-Family:'):
+            with self.subTest(body=body), self.assertRaises(Incomplete):
+                manual_reviewer(body)
+
+    def test_a_wrong_routing_table_fails_closed(self):
+        # The route is looked up and then checked, so no edit to the table can produce a
+        # same-family review: it produces a refusal.
+        impostor = Reviewer('google', 'gemini-example', 'Impostor', 'nowhere')
+        for name, routes, default, body in (
+                ('openai routed back to Sol', {'openai': SOL}, SOL, self.OPENAI),
+                ('route removed', {}, SOL, self.OPENAI),
+                ('default switched to Fable', {'openai': FABLE}, FABLE, 'Builder-Model-Family: anthropic'),
+                ('anthropic routed to Fable', {'openai': FABLE, 'anthropic': FABLE}, SOL, 'Builder-Model-Family: anthropic'),
+                ('a reviewer outside the table', {'openai': impostor}, SOL, self.OPENAI)):
+            with self.subTest(table=name), patch.object(contract, 'MANUAL_ROUTES', routes), \
+                    patch.object(contract, 'MANUAL_DEFAULT', default):
+                with self.assertRaises(Incomplete):
+                    manual_reviewer(body)
+                github = self.github(body)
+                code, model = ManualModeTests.execute(self, github)
+                self.assertEqual(code, 1); model.assert_not_called()
+                self.assertEqual(self.statuses(github)[-1][1]['state'], 'failure')
+                self.refused(self.github(body), self.inputs(SOL))
+                self.refused(self.github(body), self.inputs(FABLE))
+
+    def test_statuses_name_their_reviewer_and_stay_within_the_limit(self):
+        self.assertEqual([SOL.description(state) for state in ('pending', 'success', 'failure')],
+                         ['Awaiting GPT-6.1 Sol review; see the review comment.',
+                          'GPT-6.1 Sol review passed (manual); see the review comment.',
+                          'GPT-6.1 Sol review found blocking findings (manual); see the review comment.'])  # Unchanged from DEC-054.
+        seen = set()
+        for reviewer in MANUAL_REVIEWERS:
+            for state in ('pending', 'success', 'failure'):
+                description = reviewer.description(state)
+                self.assertLessEqual(len(description), 140)
+                self.assertIn(reviewer.name, description)
+                self.assertEqual(MANUAL_MARK in description, state != 'pending')
+                seen.add(description)
+        self.assertEqual(len(seen), 6)  # No two reviewers or states share a description.
+
+    def test_reporter_holds_an_openai_build_pending_for_fable(self):
+        github = self.github(self.OPENAI)
+        code, model = ManualModeTests.execute(self, github)
+        self.assertEqual(code, 0); model.assert_not_called()
+        (_, status, _), = self.statuses(github)
+        self.assertEqual((status['state'], status['description']),
+                         ('pending', 'Awaiting Claude Fable 5.2 review; see the review comment.'))
+        self.assertEqual(github.checks[0]['output']['title'], 'Web review awaiting Claude Fable 5.2')
+        comment = github.comments[0]['body']
+        self.assertIn('awaiting Claude Fable 5.2', comment)
+        self.assertIn('Assigned reviewer: `anthropic/claude-fable-5-2`', comment)
+        self.assertIn('Claude Fable 5.2 through Claude Code', comment)
+        self.assertIn(f'-f pr=7 -f sha={"a" * 40} -f reviewer=anthropic/claude-fable-5-2 -F review=@reply.json', comment)
+        self.assertIn('Builder family: `openai` (independent of the reviewer).', comment)
+        self.assertNotIn('Sol', comment)
+
+    def test_prepare_names_the_assigned_reviewer_in_evidence_instructions_and_meta(self):
+        for body, reviewer in ((self.OPENAI, FABLE), (None, SOL), (f'Builder-Model-Family: {ROUTED_UNKNOWN}\nDEC-036', SOL)):
+            with self.subTest(reviewer=reviewer.id, body=body):
+                github = self.github(body)
+                out = self.out / f'{reviewer.model}-{len(body or "")}'
+                with patch('review.source_context', return_value={'web/src/a.ts': 'one line'}):
+                    meta = manual_prepare.prepare(github, 7, out)
+                self.assertEqual(github.writes, [])
+                evidence = json.loads((out / 'evidence.json').read_bytes())
+                instructions = (out / 'instructions.txt').read_bytes().decode('utf-8')
+                self.assertEqual(evidence['reviewer'], reviewer.id)
+                self.assertEqual((meta['reviewer'], meta['reviewer_name'], meta['reviewer_via']),
+                                 (reviewer.id, reviewer.name, reviewer.via))
+                self.assertIn(f'assigned to {reviewer.name} ({reviewer.id})', instructions)
+                self.assertIn('state the model you actually are', instructions)
+                self.assertIn(json.dumps(MANUAL_SCHEMA), instructions)
+                other = FABLE if reviewer is SOL else SOL
+                self.assertNotIn(other.id, instructions); self.assertNotIn(other.name, instructions)
+                # The first part a reviewer opens carries the assignment too.
+                self.assertEqual(json.loads((out / 'parts' / '00-meta-and-pr-body.json').read_bytes())['reviewer'], reviewer.id)
+
+    def test_fable_verdict_is_published_for_an_openai_build(self):
+        for result, state, wording in ((None, 'success', 'Claude Fable 5.2 review passed (manual); see the review comment.'),
+                                       (blocking_review(), 'failure', 'Claude Fable 5.2 review found blocking findings (manual); see the review comment.')):
+            with self.subTest(state=state):
+                github = self.github(self.OPENAI)
+                code = self.publish(github, self.inputs(FABLE, manual_reply(result, FABLE)))
+                self.assertEqual(code, 0 if state == 'success' else 1)
+                (_, status, _), = self.statuses(github)
+                self.assertEqual((status['state'], status['context'], status['description']), (state, review.CHECK, wording))
+                comment = github.comments[0]['body']
+                self.assertIn('`anthropic/claude-fable-5-2 (manual, via Claude Code)`', comment)
+                self.assertIn('Builder family: `openai` (independent of the reviewer).', comment)
+                self.assertIn('Reviewer `anthropic/claude-fable-5-2` is the one assigned to builder family `openai`', comment)
+                self.assertIn('which the publisher cannot verify', comment)  # Attribution claims no more than was checked.
+                self.assertNotIn('Sol', comment); self.assertNotIn('Codex', comment)
+                self.assertEqual(github.checks[0]['conclusion'], state)
+                self.assertIsNotNone(review.manual_verdict(github, 'a' * 40, FABLE))
+                self.assertIsNone(review.manual_verdict(github, 'a' * 40, SOL))
+
+    def test_only_the_assigned_reviewer_can_be_published(self):
+        anthropic = 'Builder-Model-Family: anthropic\nDEC-036'
+        cases = {
+            # Same family as the builder, in each direction: the whole point of the gate.
+            'Sol for an openai build': (self.OPENAI, self.inputs(SOL)),
+            'Fable for an anthropic build': (anthropic, self.inputs(FABLE)),
+            'Fable for a google build': ('Builder-Model-Family: google\nDEC-036', self.inputs(FABLE)),
+            'Fable for a routed-unknown build': (f'Builder-Model-Family: {ROUTED_UNKNOWN}\nDEC-036', self.inputs(FABLE)),
+            # The dispatcher names the assigned reviewer, but the reply was written by the other one.
+            'input Fable, reply by Sol': (self.OPENAI, self.inputs(FABLE, manual_reply(reviewer=SOL))),
+            'input Sol, reply by Fable': (anthropic, self.inputs(SOL, manual_reply(reviewer=FABLE))),
+            # The reply is the assigned reviewer's, but the dispatcher says the other one wrote it.
+            'input Fable, reply by Sol, anthropic build': (anthropic, self.inputs(FABLE, manual_reply(reviewer=SOL))),
+            'input Sol, reply by Fable, openai build': (self.OPENAI, self.inputs(SOL, manual_reply(reviewer=FABLE))),
+        }
+        for name, (body, inputs) in cases.items():
+            with self.subTest(case=name):
+                self.refused(self.github(body), inputs, 'assigned')
+
+    def test_reviewer_identity_must_be_stated_exactly_in_input_and_reply(self):
+        legacy = good_review()  # A reply in the form used before DEC-061: no author, no head.
+        no_head = manual_reply(); del no_head['head']
+        no_reviewer = manual_reply(); del no_reviewer['reviewer']
+        without_input = self.inputs(); del without_input['reviewer']
+        cases = {
+            'no reviewer input': without_input,
+            'empty reviewer input': self.inputs(reviewer=''),
+            'reviewer input by name': self.inputs(reviewer='GPT-6.1 Sol'),
+            'reviewer input by model only': self.inputs(reviewer='gpt-6.1-sol'),
+            'reviewer input in another case': self.inputs(reviewer='OpenAI/GPT-6.1-Sol'),
+            'reviewer input with a suffix': self.inputs(reviewer='openai/gpt-6.1-sol '),
+            'reviewer input naming both': self.inputs(reviewer='openai/gpt-6.1-sol,anthropic/claude-fable-5-2'),
+            'reviewer input as a list': self.inputs(reviewer=['openai/gpt-6.1-sol']),
+            'unknown reviewer': self.inputs(reviewer='google/gemini-example'),
+            'reply without author or head': self.inputs(reply=legacy),
+            'reply without head': self.inputs(reply=no_head),
+            'reply without author': self.inputs(reply=no_reviewer),
+            'reply by an unknown model': self.inputs(reply=dict(manual_reply(), reviewer='openai/gpt-example')),
+            'reply author in another case': self.inputs(reply=dict(manual_reply(), reviewer='OpenAI/gpt-6.1-sol')),
+            'reply author as an object': self.inputs(reply=dict(manual_reply(), reviewer={'id': SOL.id})),
+            'reply for another head': self.inputs(reply=manual_reply(head='c' * 40)),
+            'reply with a short head': self.inputs(reply=manual_reply(head='a' * 12)),
+        }
+        for name, inputs in cases.items():
+            with self.subTest(case=name):
+                self.refused(self.github(), inputs)
+
+    def test_a_reviewer_input_outside_the_table_is_refused_before_github_is_read(self):
+        # Like pr and sha: an input that cannot be right costs no API call and reaches no later check.
+        for named in (None, '', 'google/gemini-example', 'openai/gpt-6.1-sol\n', ['openai/gpt-6.1-sol'], 7):
+            with self.subTest(reviewer=named):
+                github = self.github()
+                github.call = github.pages = lambda *args, **kwargs: self.fail('GitHub was read')
+                with self.assertRaises(Incomplete) as caught:
+                    self.publish(github, self.inputs(reviewer=named))
+                self.assertIn('openai/gpt-6.1-sol or anthropic/claude-fable-5-2', str(caught.exception))
+
+    def test_a_model_reply_is_validated_as_before_and_may_not_carry_the_binding(self):
+        sources = {'web/src/a.ts': 'one line'}
+        self.assertEqual(validate_review(json.dumps(good_review()), sources)['findings'], [])
+        with self.assertRaises(Incomplete):
+            validate_review(json.dumps(manual_reply()), sources)
+        with self.assertRaises(Incomplete):
+            validate_review(json.dumps(good_review()), sources, (SOL, 'a' * 40))
+        self.assertEqual(validate_review(json.dumps(manual_reply()), sources, (SOL, 'a' * 40))['reviewer'], SOL.id)
+        self.assertEqual(set(MANUAL_SCHEMA['properties']) - set(SCHEMA['properties']), {'reviewer', 'head'})
+        self.assertEqual(set(MANUAL_SCHEMA['required']), set(MANUAL_SCHEMA['properties']))
+        self.assertIs(MANUAL_SCHEMA['additionalProperties'], False)
+
+    def test_a_standing_verdict_counts_only_for_the_reviewer_the_pr_is_assigned_to(self):
+        bot = {'login': 'github-actions[bot]'}
+        anthropic = 'Builder-Model-Family: anthropic\nDEC-036'
+        for name, body, author, kept in (('Sol verdict, still an anthropic build', anthropic, SOL, True),
+                                         ('Fable verdict, still an openai build', self.OPENAI, FABLE, True),
+                                         ('Sol verdict, builder line edited to openai', self.OPENAI, SOL, False),
+                                         ('Fable verdict, builder line edited to anthropic', anthropic, FABLE, False)):
+            with self.subTest(case=name):
+                github = self.github(body)
+                github.statuses = [{'context': review.CHECK, 'state': 'success', 'description': author.description('success'), 'creator': bot}]
+                code, model = ManualModeTests.execute(self, github)
+                model.assert_not_called(); self.assertEqual(code, 0)
+                if kept:
+                    self.assertEqual(self.statuses(github), [])
+                    self.assertEqual(github.checks[0]['conclusion'], 'success')
+                else:
+                    assigned = FABLE if author is SOL else SOL
+                    (_, status, _), = self.statuses(github)
+                    self.assertEqual((status['state'], status['description']), ('pending', assigned.description('pending')))
+                    self.assertNotIn('conclusion', github.checks[0])
+        # And a builder line removed after the verdict closes the gate rather than keeping it.
+        github = self.github('DEC-036')
+        github.statuses = [{'context': review.CHECK, 'state': 'success', 'description': SOL.description('success'), 'creator': bot}]
+        code, _ = ManualModeTests.execute(self, github)
+        self.assertEqual(code, 1)
+        self.assertEqual(self.statuses(github)[-1][1]['state'], 'failure')
+
+    def test_the_publish_workflow_requires_the_reviewer_and_keeps_its_other_inputs(self):
+        workflow = (Path(__file__).resolve().parents[2] / '.github/workflows/review-manual.yml').read_text(encoding='utf-8')
+        inputs = workflow.split('    inputs:\n', 1)[1].split('\npermissions:', 1)[0]
+        declared = [line.strip().rstrip(':') for line in inputs.splitlines() if line.startswith('      ') and not line.startswith('       ')]
+        self.assertEqual(declared, ['pr', 'sha', 'reviewer', 'review'])
+        self.assertEqual(inputs.count('required: true'), 4)
+        for reviewer in MANUAL_REVIEWERS:
+            self.assertIn(reviewer.id, inputs)
+        self.assertNotIn('${{ inputs.reviewer', workflow)  # Read from the event payload, never interpolated.
+        self.assertNotIn('${{ github.event.inputs', workflow)
 
 
 if __name__ == '__main__': unittest.main()
