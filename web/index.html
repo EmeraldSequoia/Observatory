@@ -835,7 +835,7 @@
     .explorer h2{font:600 20px var(--serif)}
     .explorer .map{position:relative;margin:12px 0}
     .map img,.map canvas{display:block;width:100%;height:auto}
-    .map canvas{position:absolute;inset:0;cursor:crosshair}
+    .map canvas{position:absolute;inset:0;cursor:crosshair;touch-action:manipulation}
     .explorer input{flex:1;min-width:0;height:44px}
     .explorer label{font-size:16px}
     .gauges{padding:0 0 8px;border-bottom:1px solid var(--hair)}
@@ -1195,7 +1195,7 @@
     <label>Latitude <input type="range" id="earth-lat" min="-90" max="90" step="0.1"></label>
     <label>Longitude <input type="range" id="earth-lon" min="-180" max="180" step="0.1"></label>
     <button id="earth-home">My station</button>
-    <p class="guide">June Blue Marble reference · shading follows the displayed time. Exploring leaves your station unchanged.</p>
+    <p class="guide">June Blue Marble from Emerald Observatory. Sun height ignores atmospheric bending, so daylight near the horizon can differ from the rise and set times. Exploring leaves your station unchanged.</p>
   </dialog>
   <script type="module" src="/src/main.ts"></script>
 </body>
