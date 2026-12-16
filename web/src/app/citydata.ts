@@ -7,7 +7,7 @@
  *
  * Nothing in the file is trusted until `parseCities` has passed all of it:
  * every count, length, index and coordinate is bounded, an unknown field is a
- * failure, and one bad row rejects the whole file rather than leaving a list
+ * failure, and one bad row or unsupported zone rejects the file rather than leaving a list
  * with holes in it. A caller gets the complete list or null — and with null
  * the app carries on by coordinates (app/cities.ts `placeName`).
  *
@@ -80,7 +80,8 @@ function degrees(text: string, limit: number): number {
 
 /**
  * The cities in a parsed city file, in the file's order; null unless every
- * part of it is well formed. Pure: `raw` is whatever JSON.parse returned.
+ * part is well formed and this runtime supports every zone. The input
+ * is whatever JSON.parse returned.
  */
 export function parseCities(raw: unknown): CityEntry[] | null {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
