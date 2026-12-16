@@ -39,7 +39,8 @@ const MAX_CITIES = 100_000;
 const MAX_TEXT = 80;
 const MAX_NOTE = 600;
 
-const ZONE = /^[A-Za-z0-9_+-]{1,32}(?:\/[A-Za-z0-9_+-]{1,32}){0,3}$/;
+const ZONE_PART = /^[A-Za-z0-9_+-]{1,32}$/;
+const MAX_ZONE_PARTS = 4;
 const COUNTRY = /^[A-Z]{2}$/;
 const INDEX = /^\d{1,6}$/;
 const HUNDREDTHS = /^-?\d{1,5}$/;
@@ -54,6 +55,12 @@ function strings(value: unknown, max: number): readonly string[] | null {
 /** Display text: bounded, and free of control characters. */
 function isText(value: string): boolean {
   return value.length <= MAX_TEXT && !CONTROL.test(value);
+}
+
+/** Shaped like an IANA zone name: a few plain words joined by slashes. */
+function isZone(value: string): boolean {
+  const parts = value.split("/", MAX_ZONE_PARTS + 1);
+  return parts.length <= MAX_ZONE_PARTS && parts.every((part) => ZONE_PART.test(part));
 }
 
 /** A decimal index below `size`, or -1. */
@@ -88,7 +95,7 @@ export function parseCities(raw: unknown): CityEntry[] | null {
   const areaRows = strings(file["areas"], MAX_AREAS);
   const cityRows = strings(file["cities"], MAX_CITIES);
   if (zones === null || countries === null || areaRows === null || cityRows === null) return null;
-  if (!zones.every((z) => ZONE.test(z)) || !countries.every((c) => COUNTRY.test(c))) return null;
+  if (!zones.every(isZone) || !countries.every((c) => COUNTRY.test(c))) return null;
 
   const areas: { readonly region: string; readonly country: string; readonly tz: string }[] = [];
   for (const row of areaRows) {
