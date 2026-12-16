@@ -192,7 +192,7 @@
       padding:0 var(--pad) clamp(8px,1.2vh,14px);position:relative}
     /* The plinth stands on clean ground: the firmament fades out beneath
        it so type never competes with stars. */
-    .plinth::before{content:"";position:absolute;left:50%;width:100vw;transform:translateX(-50%);top:-36px;bottom:0;
+    .plinth::before,.view-tools::before{content:"";position:absolute;left:50%;width:100vw;transform:translateX(-50%);top:-36px;bottom:0;
       z-index:-1;pointer-events:none;
       background:linear-gradient(180deg,rgba(8,22,39,0) 0%,rgba(8,22,39,.82) 36px,rgba(8,22,39,.9) 100%)}
     .plinth-in{border-top:1px solid;border-image:var(--gild) 1}
@@ -615,9 +615,9 @@
          spare, so while it is open the dial keeps 320px and the page scrolls. */
       body:has(.timeentry:not([hidden])){overflow-y:auto;height:auto;min-height:100dvh}
       body:has(.timeentry:not([hidden])) .stage{min-height:344px;contain:size}
-  /* Expanded observing tools need the same tablet scroll space (DEC-062). */
-  body:has(.observing:not([hidden])){overflow-y:auto;height:auto;min-height:100dvh}
-  body:has(.observing:not([hidden])) .stage{min-height:344px;contain:size}
+  /* Keep the dial floor while the view tools and observing controls share the page (DEC-064). */
+  body:has(:is(#observing,#shared-banner):not([hidden])){overflow-y:auto;height:auto;min-height:100dvh}
+  body:has(:is(#observing,#shared-banner):not([hidden])) .stage{min-height:344px;contain:size}
     }
 
     /* ————— the Constellations view: one chart, then the sky to choose from (REQ-015) —————
@@ -797,6 +797,15 @@
     .sites small{display:block;color:var(--ink-mid);font:12px/1.5 var(--mono)}
     .sites input::placeholder{color:var(--ink-mid)}
     @media print{.sites{display:none}}
+    /* Stargazer already has a TOOLS door. Keep its resting dial intact (DEC-026). */
+    html[data-mode="day4"]:has(#observing[hidden]) #share{display:none}
+    .view-tools{position:relative;flex:none;width:min(100%,820px);margin:0 auto;padding:0 var(--pad) 12px;box-sizing:border-box}
+    .view-tools input[type=url]{width:100%;box-sizing:border-box;color:inherit;background:transparent;
+      border:1px solid var(--hair);font:16px var(--mono);min-height:44px}
+    .view-tools summary{cursor:pointer;font:700 12px/46px var(--caps);letter-spacing:.12em;text-transform:uppercase}
+    .view-tools label{cursor:pointer}
+    .view-tools button{margin:4px 0}
+    .view-tools[hidden],.view-tools input[hidden]{display:none}
     .observing{border-top:1px solid var(--hair);color:var(--ink-hi);font-size:15px}
     @media screen and (min-width:721px){
       .rail-acts :is(#now,#freeze,#time-toggle,#observing-toggle){padding-inline:5px;letter-spacing:.08em;min-width:46px}
@@ -844,6 +853,10 @@
        own element, DEC-036); Constellations has its own view. Everything a
        visitor came for sits in one main landmark (DEC-053). -->
   <main>
+    <div class="observing view-tools" id="shared-banner" hidden>
+      <p id="shared-description"></p>
+      <button id="exit-shared">Return to my view</button>
+    </div>
   <div class="stage" id="stage">
     <canvas id="sky" role="img" aria-describedby="sky-transcript"
       aria-label="Live astronomical dial: the sun rides a 24-hour ring showing day, night, and the current time"></canvas>
@@ -908,7 +921,7 @@
           <button id="now" aria-label="Return to the present">NOW</button>
           <button id="freeze" aria-pressed="false" aria-label="Hold the clock where it is">HOLD</button>
           <button id="time-toggle" aria-expanded="false" aria-controls="time-entry">SET TIME</button>
-          <button id="observing-toggle" aria-label="Observing tools" aria-expanded="false" aria-controls="observing">TOOLS</button>
+          <button id="observing-toggle" aria-label="Observing tools" aria-expanded="false" aria-controls="observing share">TOOLS</button>
         </div>
         <!-- Typing a date and time (DEC-057): the browser's own field, so a
              phone shows its own picker. Absent until SET TIME is pressed. -->
@@ -1045,6 +1058,15 @@
   <p class="focus-context" id="focus-context" hidden>
     <span id="focus-station"></span> &middot; <b id="focus-clock"></b> <span class="zone" id="focus-zone"></span>
   </p>
+    <details id="share" class="observing view-tools">
+      <summary>Share this view</summary>
+      <p>The link opens at this instant, on hold. By default it uses the reader’s station.</p>
+      <label><input type="checkbox" id="share-area" autocomplete="off"> Include my approximate location and time zone</label>
+      <p class="guide">Anyone with the link can read the included coordinates, rounded to 0.1°. Site names stay private.</p>
+      <button id="share-copy">Copy link</button>
+      <input type="url" id="share-url" readonly hidden aria-label="View link">
+      <p role="status" id="share-result"></p>
+    </details>
   </main>
   <script type="module" src="/src/main.ts"></script>
 </body>

@@ -89,6 +89,14 @@ export const IDS = {
   steppers: "steppers",
   now: "now",
   freeze: "freeze",
+  sharePanel: "share",
+  shareArea: "share-area",
+  shareCopy: "share-copy",
+  shareUrl: "share-url",
+  shareResult: "share-result",
+  sharedBanner: "shared-banner",
+  sharedDescription: "shared-description",
+  exitShared: "exit-shared",
   /* Typing a date and time (DEC-057): the word that opens it, the row, the field. */
   timeToggle: "time-toggle",
   timeEntry: "time-entry",
@@ -155,6 +163,8 @@ export interface ShellHandlers {
   readonly onTimeEntry: (value: string) => void;
   /** The visitor asked to see the composed problem report. */
   readonly onReport: () => void;
+  readonly share: (area: boolean) => string | null;
+  readonly sharedArea: "approximate" | "own" | "invalid" | null;
   /** The visitor declined to report it and wants the notice gone (DEC-052). */
   readonly onDismissTrouble: () => void;
   readonly onStation: (station: Station) => void;
@@ -772,6 +782,56 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     hint.textContent = RING_HINT;
     hint.hidden = !show;
   };
+  if (handlers.sharedArea && els.sharedBanner) {
+    els.sharedBanner.hidden = false;
+    setText("sharedDescription", handlers.sharedArea === "invalid"
+      ? "This sky link is invalid. Your usual view is open."
+      : handlers.sharedArea === "own"
+      ? "Shared view · opened on hold at your station."
+      : "Shared view · opened on hold at an approximate location.");
+  }
+  els.exitShared?.addEventListener("click", () => win.location.replace(win.location.pathname));
+  const area = asInput(els.shareArea);
+  const link = asInput(els.shareUrl);
+  let copyRevision = 0;
+  const clearShare = (): void => {
+    copyRevision++;
+    if (link) { link.value = ""; link.hidden = true; }
+    setText("shareResult", "");
+  };
+  if (area) area.checked = false;
+  area?.addEventListener("change", clearShare);
+  els.sharePanel?.addEventListener("toggle", () => {
+    if (!els.sharePanel?.hasAttribute("open")) {
+      clearShare();
+      if (area) area.checked = false;
+    }
+  });
+  els.shareCopy?.addEventListener("click", async () => {
+    clearShare();
+    const revision = copyRevision;
+    const include = area?.checked === true;
+    if (area) area.checked = false;
+    const fragment = handlers.share(include);
+    if (!fragment || !link) {
+      setText("shareResult", "Check the date (years 1000–9999) and time zone before sharing.");
+      return;
+    }
+    const url = win.location.origin + win.location.pathname + fragment;
+    try {
+      await win.navigator.clipboard.writeText(url);
+      if (revision === copyRevision) setText("shareResult", include
+        ? "Link copied with approximate location." : "Link copied without location.");
+    } catch {
+      if (revision !== copyRevision) return;
+      link.value = url;
+      link.hidden = false;
+      link.focus();
+      link.select();
+      setText("shareResult", include ? "Copy this link with approximate location." : "Copy this link without location.");
+    }
+  });
+
   const showFrozen = (frozen: boolean): void => {
     // `aria-pressed` is the state; the visual is styled from it (`#freeze
     // [aria-pressed="true"]`), so there is no class to toggle. Toggling a
@@ -850,6 +910,11 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   els.observingToggle?.addEventListener("click", () => {
     if (!els.observing) return;
     els.observing.hidden = !els.observing.hidden;
+    if (els.observing.hidden) {
+      els.sharePanel?.removeAttribute("open");
+      clearShare();
+      if (area) area.checked = false;
+    }
     els.observingToggle?.setAttribute("aria-expanded", String(!els.observing.hidden));
   });
   const top = els.midnight as HTMLInputElement | undefined;

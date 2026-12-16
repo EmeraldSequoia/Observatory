@@ -148,6 +148,11 @@ export async function capture(url, output) {
           await page.locator('#sites').evaluate((el) => el.scrollIntoView({ block: 'center' }));
           await settle(page);
         }
+        if (state === 'planets' && viewport.name === 'tablet') {
+          await page.locator('#share summary').click();
+          await page.locator('#share').evaluate((el) => el.scrollIntoView({ block: 'end' }));
+          await settle(page);
+        }
         // The tablet has room for the dial and an open city search together.
         if (state === 'loaded' && viewport.name === 'tablet') {
           await page.locator('#station').click();

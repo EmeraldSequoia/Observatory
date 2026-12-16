@@ -9,6 +9,7 @@
  * offset, the lit ring, the mode, and whether the first-visit hint has done
  * its job. Nothing else is remembered.
  */
+import { readView, shareFragment } from "./app/share";
 import { midnightUp } from "./app/playback";
 import { scene, type Scene } from "./app/scene";
 import { bind, type Shell, type Stage } from "./app/shell";
@@ -42,7 +43,16 @@ import { drawRete } from "./ui/planetarcs";
 import { drawSun } from "./ui/sun";
 
 /* ————— what the viewer can change ————— */
-let station: Station = loadStation();
+// A link pasted over an already-open app may only change the fragment.
+window.addEventListener("hashchange", () => {
+  if (location.hash.startsWith("#sky=")) location.reload();
+});
+const shared = readView(location.hash);
+const invalidLink = !shared && location.hash.startsWith("#sky=");
+if (location.hash.startsWith("#sky=")) {
+  try { history.replaceState(null, "", location.pathname + location.search); } catch { /* Restricted history. */ }
+}
+let station: Station = shared?.station ?? loadStation();
 // Every local reading is on the station's clock: a picked city's, or the device's (DEC-060).
 useZone(station.tz);
 
@@ -65,7 +75,7 @@ let stationRevision = 0;
 function moveStation(next: Station): void {
   stationRevision++;
   station = next;
-  saveStation(station);
+  if (!shared) saveStation(station);
   useZone(station.tz);
   nameStation();
   shell.showStation(station);
@@ -83,7 +93,7 @@ try {
  * read 23:00 an hour later. It is deliberately NOT remembered across visits —
  * unlike the station or the mode, a stale freeze would open on a stopped sky
  * with nothing explaining why. */
-let frozenAt: number | null = null;
+let frozenAt: number | null = shared?.at ?? null;
 /** What the showing "does not rise" note was true of, or null when none shows.
  * A note outlives neither its station nor its displayed instant (DEC-038). */
 let notedFor: JumpContext | null = null;
@@ -106,7 +116,11 @@ let hinted = hintSeen();
 
 /** Which view is showing: Day 4 on a first visit, then whatever was chosen
  * last. The station and the travel offset are shared by every view. */
-let mode: Mode = loadMode();
+let mode: Mode = shared?.mode ?? loadMode();
+if (shared) {
+  midnight = shared.midnight;
+  if (mode !== "constellations") lit = shared.target;
+}
 
 /** The constellation chosen in the Constellations view; the first one up
  * when the view is first opened. Its chart is fetched only then. */
@@ -163,7 +177,7 @@ const shell = bind(document, {
   onOrientation: (value) => {
     midnight = value;
     try {
-      localStorage.setItem("day4.top", value ? "midnight" : "noon");
+      if (!shared) localStorage.setItem("day4.top", value ? "midnight" : "noon");
     } catch { /* Keep the choice for this visit. */ }
     tick();
   },
@@ -228,6 +242,12 @@ const shell = bind(document, {
     frozenAt = next.frozenAt;
     tick();
   },
+  share: (area) => shareFragment({
+    mode, midnight, target: mode === "constellations" ? chart : lit,
+    at: clockAt(Date.now(), offsetMillis, frozenAt).displayedUnixMillis,
+    ...(area ? { station } : {}),
+  }),
+  sharedArea: shared ? (shared.station ? "approximate" : "own") : invalidLink ? "invalid" : null,
   onReport: () => {
     shell.showReport(composeReport(troubles.all(), troubleEnv()));
   },
@@ -281,14 +301,14 @@ const shell = bind(document, {
   onLit: (name: string | null) => {
     lit = name;
     try {
-      localStorage.setItem(LIT_KEY, name ?? "");
+      if (!shared) localStorage.setItem(LIT_KEY, name ?? "");
     } catch {
       /* private mode: the choice simply does not persist */
     }
     if (!hinted) {
       // The first choice, however it was made, retires the hint for good.
       hinted = true;
-      markHintSeen();
+      if (!shared) markHintSeen();
       shell.showHint(false);
     }
     tick();
@@ -306,7 +326,7 @@ const shell = bind(document, {
   },
   onMode: (next: Mode) => {
     mode = next;
-    saveMode(mode);
+    if (!shared) saveMode(mode);
     shell.showMode(mode);
     // Day 4's stage may have just come back into the layout: refit before painting.
     stage = shell.fit();
@@ -421,7 +441,12 @@ function tick(): void {
 /* ————— boot ————— */
 shell.showStation(station);
 shell.showHint(!hinted);
+shell.showFrozen(frozenAt !== null);
 nameStation();
+if (mode === "constellations") {
+  const first = shared?.target ?? currentScene().tonight.programme[1]?.rows[0]?.name;
+  if (first) chooseChart(first);
+}
 tick();
 void loadCities().then((list) => {
   // No list: the file did not arrive (the app was opened, then the network

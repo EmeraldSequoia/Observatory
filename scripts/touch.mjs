@@ -92,8 +92,9 @@ const CLEARANCE = 2;
  *  listed: how many planets are up depends on the date, so they are matched
  *  by class, and there must be at least one. */
 const TABS = ["tab-day4", "tab-constellations", "tab-planets"];
+const COMMON = [...TABS, "Share this view", "share-area", "share-copy"];
 const EXPECTED = [
-  ...TABS,
+  ...COMMON,
   "Site name", "save-site", "station", "Latitude", "Longitude", "set-station", "locate",
   // The city search (DEC-060). Its GeoNames credit is a link, which
   // legible-spec.mjs holds to the 24px floor; its results are options, which
@@ -131,6 +132,8 @@ const FLOORS = [
     why: "the date-and-time field is a full thumb target (DEC-057)" },
   { match: (c) => c.id === "city-in", width: THUMB, height: THUMB,
     why: "the city search is the station editor's main road (DEC-060): a full thumb target, as each of its results is (citysearch.mjs)" },
+  { match: (c) => ["share-area", "midnight", "site-name"].includes(c.id), width: THUMB, height: THUMB,
+    why: "site names and the two wrapping checkbox labels have full thumb targets" },
   { match: (c) => c.tag === "input", width: THUMB, height: 32,
     why: "compact inputs still need a minimum target" },
   { match: isPlanetJump, width: THUMB, height: THUMB,
@@ -192,8 +195,8 @@ const measure = (page) => page.evaluate((STEP) => {
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0 || el.disabled || el.closest(".trouble") !== null) continue;
     const cell = el.closest(".cell");
-    // The whole wrapping label toggles the orientation checkbox.
-    const m = probe(el.id === "midnight" ? el.closest("label") : el);
+    // The whole wrapping label toggles each checkbox.
+    const m = probe(el.matches("#midnight,#share-area") ? el.closest("label") : el);
     controls.push({
       id: el.id, tag: el.tagName.toLowerCase(), classes: [...el.classList],
       label: el.getAttribute("aria-label") ?? (el.id || el.textContent.trim().slice(0, 16)),
@@ -451,6 +454,7 @@ try {
     await page.locator("#time-input").blur();
     await settle(page);
     await page.locator("#observing-toggle").click();
+    await page.locator("#share summary").click();
     const controls = check(vp.name, await measure(page), vp.width);
     await page.locator("#observing-toggle").click();
     await page.locator("#time-toggle").click();
@@ -494,11 +498,12 @@ try {
     // floor instead of shrinking under the open row (DEC-053).
     await page.getByRole("tab", { name: "Planets", exact: true }).click();
     await page.locator("#view-planets").waitFor({ state: "visible" });
+    await page.locator("#share summary").click();
     await page.locator("#planets-list button[data-planet]").nth(1).click();
     await page.waitForFunction(() => document.querySelector("#planets-list .pdetail:not([hidden])") !== null);
     await settle(page);
     const planets = await measure(page);
-    checkTargets(vp.name, "Planets", planets.controls, TABS);
+    checkTargets(vp.name, "Planets", planets.controls, COMMON);
     assert(planets.controls.filter((c) => c.classes.includes("pbtn")).length === 5, `${vp.name}: five planet rows`);
     assert(planets.controls.filter(isPlanetJump).length === 3, `${vp.name}: the open row's RISE, PEAK and SET jumps`);
     checkText(vp.name, "Planets", planets.texts, planets.pageWidth, vp.width);
@@ -516,7 +521,7 @@ try {
     await page.locator("#sky-rising button.crow").first().waitFor({ state: "visible" });
     await settle(page);
     const sky = await measure(page);
-    checkTargets(vp.name, "Constellations", sky.controls, TABS);
+    checkTargets(vp.name, "Constellations", sky.controls, COMMON);
     assert(sky.controls.filter(isSkyRow).length >= 40, `${vp.name}: the constellation lists are short (${sky.controls.filter(isSkyRow).length} rows)`);
     checkText(vp.name, "Constellations", sky.texts, sky.pageWidth, vp.width);
     await page.evaluate(() => window.scrollTo(0, 0));
