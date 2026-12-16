@@ -164,10 +164,25 @@ export function instantIn(
   return wall - before;
 }
 
+/**
+ * Device-local fields → instant: the `Date` constructor, except for years
+ * 0–99, which it would quietly move to the 1900s. Those are set again by
+ * `setFullYear` and `setHours`, which take the year as written and roll
+ * overflowing fields over just as the constructor does.
+ */
+function deviceInstant(y: number, mo: number, d: number, h: number, mi: number, s: number, ms: number): number {
+  const x = new Date(y, mo, d, h, mi, s, ms);
+  if (y >= 0 && y < 100) {
+    x.setFullYear(y, mo, d);
+    x.setHours(h, mi, s, ms);
+  }
+  return x.getTime();
+}
+
 /** The instant of a wall-clock reading in the zone in use. */
 export function civilInstant(y: number, mo: number, d: number, h = 0, mi = 0, s = 0, ms = 0): number {
   return active === undefined
-    ? new Date(y, mo, d, h, mi, s, ms).getTime()
+    ? deviceInstant(y, mo, d, h, mi, s, ms)
     : instantIn(active, y, mo, d, h, mi, s, ms);
 }
 

@@ -132,3 +132,45 @@ describe("the far past and the edges of the calendar", () => {
     expect(instantIn("Asia/Tokyo", 2026, 11, 32)).toBe(instantIn("Asia/Tokyo", 2027, 0, 1));
   });
 });
+
+describe("years 0–99 on the device's own clock", () => {
+  /** The calendar fields the device reads back for an instant. */
+  const read = (t: number): number[] => {
+    const c = civil(t);
+    return [c.year, c.month, c.day, c.hour, c.minute];
+  };
+
+  it("a year below 100 is the year written, not one in the 1900s", () => {
+    useZone(undefined);
+    expect(read(civilInstant(33, 3, 3, 12, 30))).toEqual([33, 3, 3, 12, 30]);
+    expect(read(civilInstant(99, 11, 31, 23, 59))).toEqual([99, 11, 31, 23, 59]);
+    expect(read(civilInstant(0, 0, 1))).toEqual([0, 0, 1, 0, 0]);
+    // Outside 0–99 nothing changed: the constructor's own answer, exactly.
+    expect(civilInstant(100, 0, 1)).toBe(new Date(100, 0, 1).getTime());
+    expect(civilInstant(-1, 11, 31, 12)).toBe(new Date(-1, 11, 31, 12).getTime());
+  });
+  it("year 0 is a leap year: 29 February exists and a day on is 1 March", () => {
+    useZone(undefined);
+    const leapDay = civilInstant(0, 1, 29, 12);
+    expect(read(leapDay)).toEqual([0, 1, 29, 12, 0]);
+    expect(read(stepTime(civilInstant(0, 1, 28, 12), "day", 1))).toEqual([0, 1, 29, 12, 0]);
+    expect(read(stepTime(leapDay, "day", 1))).toEqual([0, 2, 1, 12, 0]);
+    expect(read(stepTime(leapDay, "year", 1))).toEqual([1, 1, 28, 12, 0]);
+  });
+  it("stepping from year 99 crosses into year 100 and back", () => {
+    useZone(undefined);
+    const last = civilInstant(99, 11, 31, 12);
+    expect(read(stepTime(last, "day", 1))).toEqual([100, 0, 1, 12, 0]);
+    expect(read(stepTime(last, "month", 1))).toEqual([100, 0, 31, 12, 0]);
+    expect(read(stepTime(last, "year", 1))).toEqual([100, 11, 31, 12, 0]);
+    expect(read(stepTime(civilInstant(100, 0, 1, 12), "day", -1))).toEqual([99, 11, 31, 12, 0]);
+    expect(read(stepTime(civilInstant(98, 5, 15, 12), "year", 1))).toEqual([99, 5, 15, 12, 0]);
+    expect(read(stepTime(civilInstant(0, 0, 1, 12), "day", -1))).toEqual([-1, 11, 31, 12, 0]);
+  });
+  it("overflowing fields still roll over within those years", () => {
+    useZone(undefined);
+    expect(civilInstant(99, 11, 32)).toBe(civilInstant(100, 0, 1));
+    expect(read(civilInstant(50, 0, 1, 25))).toEqual([50, 0, 2, 1, 0]);
+    expect(read(civilInstant(0, 12, 1))).toEqual([1, 0, 1, 0, 0]);
+  });
+});

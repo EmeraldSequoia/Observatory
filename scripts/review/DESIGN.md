@@ -181,6 +181,48 @@ the same head. The trade recorded in RSK-008: the gate now depends on the
 maintainer's machine and on whoever can dispatch the workflow. SECURITY-REVIEW
 holds the design walk and the review results.
 
+## Two-way manual review amendment (DEC-061)
+
+DEC-054 left one build unreviewable: a reviewer may not share the builder's
+family, Sol is an openai model, so an openai build had no reviewer. The
+amendment adds a second manual reviewer, Claude Fable 5.2, for exactly that
+family, and changes nothing about how a verdict reaches the gate.
+
+Contract first, in `contract.py`: a `Reviewer` (family, model, name, session),
+the two of them (`SOL`, `FABLE`), a route table with a default, and one
+function, `manual_reviewer(body)`, that returns the reviewer and the builder
+family. The three callers (reporter, prepare helper, publisher) hold no
+reviewer of their own, so they cannot disagree. The function does not trust
+its own table: after the lookup it requires the reviewer to be one of the two
+and of a different family than the builder. Routing is therefore a matter of
+who reviews, never of whether a same-family review can happen.
+
+The reviewer is derived, not chosen. Had the dispatch input selected the
+reviewer, the person publishing could select the same-family one; with a
+derived reviewer the `reviewer` input can only confirm or be refused. It is
+still required, because a verdict should say who wrote it on the record that
+publishes it. The reply carries the same statement from the other side
+(`reviewer`), with `head`, in `MANUAL_SCHEMA`: the model's schema plus those
+two fields, used only on the manual path. A model reached through an API needs
+neither, since the reporter chose the model and built the request in the same
+run, so `SCHEMA`, the provider adapters and the model path's bytes are
+unchanged, which a test asserts.
+
+Three choices that could have gone the other way. The reviewer is asked what
+it is, not told what to write: an instruction to echo the assigned id would
+make every reply pass the check, including one from the wrong model. A
+standing verdict is recognised by its exact description, not by the `(manual)`
+mark alone, and only for the reviewer the PR is assigned to now, so the status
+on a commit and the builder line above it cannot tell different stories. And
+Sol's three descriptions are byte-for-byte those of DEC-054, so verdicts
+already standing on open PRs are still recognised after the merge.
+
+What it costs: the dispatch command has one more argument, and a reply in the
+old form is refused. What it does not claim: identity. Builder family and
+reviewer identity are both declarations; the comment says which statements
+were compared and that the publisher cannot verify them. SECURITY-REVIEW
+holds the walk.
+
 ## Planet photo state (WI-033, DEC-039)
 
 The Planets capture state stays one state per viewport: the open row's detail now

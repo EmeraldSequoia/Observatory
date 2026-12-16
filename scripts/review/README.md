@@ -15,7 +15,7 @@ modified by the reviewer.
    `REVIEW_API_KEY` for your chosen provider. Add repository variables
    `REVIEW_PROVIDER` and `REVIEW_MODEL`. Provider values are `openai`, `anthropic`,
    `google`, `opencode-go`, or `manual` (no key, no model call; see the manual
-   reviewer section); use an approved vision model ID from that provider.
+   reviewers section); use an approved vision model ID from that provider.
    The key must belong to that provider. No endpoint URL or key belongs in code.
    The owner's selected reviewer is `REVIEW_PROVIDER=opencode-go` and
    `REVIEW_MODEL=qwen3.7-plus`, using the existing Go account. Qwen is Alibaba's
@@ -100,9 +100,36 @@ review or uncertain screenshot assessment fails the check as **incomplete**.
 BLOCKING findings fail; ADVISORY-only reviews pass. Non-web PRs receive a success
 without an API call. Changes to PLAN.md or the pipeline also require review.
 
-## Manual reviewer: GPT-6.1 Sol through Codex (DEC-054)
+## Manual reviewers: GPT-6.1 Sol and Claude Fable 5.2 (DEC-054, DEC-061)
 
-The owner's reviewer is now GPT-6.1 Sol, reached through the owner's own Codex
+Two models review the gate, each reached through a session of the owner's own
+with no API key, and each for the builds the other may not review (DEC-061):
+
+| `Builder-Model-Family` | Assigned reviewer | Reviewer id | Reached through |
+|---|---|---|---|
+| `openai` | Claude Fable 5.2 | `anthropic/claude-fable-5-2` | Claude Code (T3) |
+| `anthropic`, `google`, `qwen`, `glm` | GPT-6.1 Sol | `openai/gpt-6.1-sol` | Codex (T3) |
+| `routed-unknown` | GPT-6.1 Sol, independence not established | `openai/gpt-6.1-sol` | Codex (T3) |
+
+Nobody chooses the reviewer. The PR's builder line assigns it through one
+function, `manual_reviewer` in `contract.py`, which the reporter, the prepare
+helper and the publisher all call; after the lookup it checks that the
+reviewer's family differs from the builder's, so a wrong edit to the table is
+a refusal and never a same-family review. The reviewer's identity is then
+stated three times and has to be one answer:
+
+- the **evidence** and the instructions name the assigned reviewer;
+- the **reply** names the model that wrote it, in `reviewer`, and the commit it
+  judged, in `head`. The reviewer is asked what it is and told never to copy
+  the assigned id if it is another model;
+- the **dispatch** carries a required `reviewer` input: who the maintainer ran.
+
+Any disagreement publishes nothing. This catches the honest mistake, a folder
+handed to the wrong model or a reply published against the wrong PR. It is not
+proof: which model wrote a reply, like which model built a change, is a
+statement the publisher cannot verify, and the published comment says so.
+
+Sol came first (DEC-054), reached through the owner's own Codex
 (T3) session, with no API key. The paid Go reviewer hit its 5-hour and weekly
 limits repeatedly, the free fallbacks were withdrawn or time out, and Sol
 reviewed #42 and #43 locally and caught a blocking bug the model gate and all
@@ -115,41 +142,52 @@ With the repository variable `REVIEW_PROVIDER=manual` the reporter calls no
 model and never reads `REVIEW_API_KEY`. The skip path is unchanged (docs-only
 PRs still pass as "skipped"). Otherwise, after the usual gate checks (build and
 capture succeeded, the evidence archive is present and valid, the body has
-exactly one accepted `Builder-Model-Family` line that is not `openai`, checked
-with the same `provider_config` as a model review), it publishes a **pending**
-status, "Awaiting GPT-6.1 Sol review; see the review comment.", and a comment
-with the procedure. A head that already carries a manual verdict (a status
-whose description says `(manual)`) is left alone; a failed build still
-publishes `failure` as today.
+exactly one accepted `Builder-Model-Family` line, parsed by the same
+`builder_family` as a model review), it publishes a **pending** status naming
+the assigned reviewer, "Awaiting GPT-6.1 Sol review; see the review comment."
+or "Awaiting Claude Fable 5.2 review; see the review comment.", and a comment
+with the procedure and the exact publish command. A head that already carries
+the assigned reviewer's verdict (a status written by the Actions bot whose
+description is exactly that reviewer's `(manual)` description) is left alone.
+The other reviewer's verdict is not: if the builder line is edited after a
+review so that the PR is assigned to the other reviewer, the status goes back
+to pending for that reviewer, and a builder line removed after a review fails
+the gate. A failed build still publishes `failure` as today.
 
 The exact procedure, from a checkout of `main`:
 
 1. `python scripts/review/manual_prepare.py <pr> <empty-folder>` — read-only,
    using `GITHUB_TOKEN` or `gh auth token`. It refuses a PR whose head has moved
    past its latest successful **Web review evidence** run, a missing or failed
-   run, a body without exactly one builder line, or a builder from the `openai`
-   family. It writes `instructions.txt` and `evidence.json` (byte-for-byte what
-   the reporter would send a model, built by `review_request` in `review.py`),
-   the eight screenshots, `manifest.json` and `meta.json` (PR, head, base,
-   builder family, evidence run URL), and a `parts/` folder holding the same
-   evidence as small files for a large review (see "Large reviews" below).
-   Nothing is written to GitHub.
+   run, or a body without exactly one accepted builder line. It prints the
+   assigned reviewer and writes `instructions.txt` and `evidence.json` (what
+   the reporter would send a model, built by the same `review_request` in
+   `review.py`, plus the reviewer binding and nothing else: a last `reviewer`
+   key in the evidence, one paragraph of instructions, and the reply schema
+   with `reviewer` and `head` added), the eight screenshots, `manifest.json`
+   and `meta.json` (PR, head, base, builder family, assigned reviewer,
+   evidence run URL), and a `parts/` folder holding the same evidence as small
+   files for a large review (see "Large reviews" below). Nothing is written to
+   GitHub.
    It builds under the manual limits in `review.py` `LIMITS`: 800,000
    characters of whole source files and a 1,000,000-character payload, where
    the model path keeps 500,000 and 700,000 for its provider requests; a
    feature PR with its browser drivers and tests fits without being split.
    `manual_publish.py` rebuilds the source context under the same limits, so
-   finding locations validate against what Sol saw.
+   finding locations validate against what the reviewer saw.
 2. The orchestrator gives `instructions.txt`, `evidence.json` and the eight
-   screenshots to GPT-6.1 Sol through T3/Codex and saves the JSON reply as
-   `reply.json`. Plain JSON or one whole-response code fence; nothing else.
-   For a large PR, give it `parts/` in place of `evidence.json` ("Large
-   reviews" below).
-3. Publish it from inside Actions (the reply may also be pasted inline with
-   `-f review="$(cat reply.json)"`):
+   screenshots to the assigned reviewer, and to no other model: GPT-6.1 Sol
+   through T3/Codex, or Claude Fable 5.2 (`claude-fable-5-2`) through
+   T3/Claude Code, in a session of its own that did not build the change. It
+   saves the JSON reply as `reply.json`. Plain JSON or one whole-response code
+   fence; nothing else. For a large PR, give it `parts/` in place of
+   `evidence.json` ("Large reviews" below).
+3. Publish it from inside Actions, naming the reviewer that wrote the reply
+   (the helper and the pending comment both print this command filled in; the
+   reply may also be pasted inline with `-f review="$(cat reply.json)"`):
 
    ```sh
-   gh -R Chrisp671/Day-4-Observatory workflow run review-manual.yml -f pr=<n> -f sha=<sha> -F review=@reply.json
+   gh -R Chrisp671/Day-4-Observatory workflow run review-manual.yml -f pr=<n> -f sha=<sha> -f reviewer=<reviewer-id> -F review=@reply.json
    ```
 
    `review-manual.yml` runs only on the default branch, checks out only
@@ -159,20 +197,32 @@ The exact procedure, from a checkout of `main`:
    repository must be this one, `review` is bounded at 64,000 bytes (GitHub
    caps the dispatch payload at 65,535 characters), parsed with `strict_json`
    and validated by the same `validate_review` against the same source context
-   the reporter builds for that head, builder independence is recomputed with
-   `provider_config('openai', 'gpt-6.1-sol', body)`, the latest evidence run for
-   the head must have succeeded, and the head is re-read immediately before the
-   writes. The comment is rendered by the existing `render` naming the reviewer
-   `openai/gpt-6.1-sol (manual, via Codex)` and updates the single marker
-   comment; the status is `success` ("GPT-6.1 Sol review passed (manual); see
-   the review comment.") or `failure` ("GPT-6.1 Sol review found blocking
-   findings (manual); see the review comment."); the reporter's waiting check
-   run is completed, or one is created. A rejected input writes nothing and the
-   run log holds only the pipeline's fixed message, never the input.
+   the reporter builds for that head, the assigned reviewer is recomputed with
+   `manual_reviewer(body)`, `reviewer` must be one of the two reviewer ids
+   (refused before GitHub is read otherwise) and must be the assigned one, the
+   reply's own `reviewer` must be the assigned one and its `head` must be
+   `sha`, the latest evidence run for the head must have succeeded, and the
+   head is re-read immediately before the writes. The comment is rendered by
+   the existing `render` naming the reviewer, `openai/gpt-6.1-sol (manual, via
+   Codex)` or `anthropic/claude-fable-5-2 (manual, via Claude Code)`, says
+   that the reviewer's identity is the reply's and the dispatcher's statement,
+   and updates the single marker comment; the status is `success` ("GPT-6.1
+   Sol review passed (manual); see the review comment.") or `failure`
+   ("GPT-6.1 Sol review found blocking findings (manual); see the review
+   comment."), with "Claude Fable 5.2" in place of "GPT-6.1 Sol" for a Fable
+   review; the reporter's waiting check run is completed, or one is created. A
+   rejected input writes nothing and the run log holds only the pipeline's
+   fixed message, never the input.
 4. Confirm the gate: `gh api repos/Chrisp671/Day-4-Observatory/commits/<sha>/status`
    (`gh api` takes the repository in the path; it has no `-R` flag)
-   must list a `Web review` context in state `success` with the manual
-   description. A green `gh pr checks` alone is not proof (RSK-007).
+   must list a `Web review` context in state `success` with the assigned
+   reviewer's manual description. A green `gh pr checks` alone is not proof
+   (RSK-007).
+
+A reply written before DEC-061 has no `reviewer` and no `head` and is refused.
+A PR that was awaiting review when DEC-061 merged is prepared again from the
+new `main`; re-running its **Web review evidence** run refreshes the pending
+comment with the new command.
 
 ### Large reviews
 
@@ -237,6 +287,13 @@ the procedure that got #51 reviewed:
    ```sh
    python -c "import pathlib,sys; p=pathlib.Path(sys.argv[1]); p.write_bytes(p.read_bytes().removeprefix(bytes([0xEF,0xBB,0xBF])))" reply.json
    ```
+
+The steps above are written for Sol and Codex because that is where they were
+learned. They hold for Claude Fable 5.2 in Claude Code: run it on a session
+that reaches the model directly, with no proxy or tool that compresses or
+rewrites what it reads (DEC-059 names the failure, and it is not particular to
+Codex), in a thread of its own, reading `parts/INDEX.txt` first and then every
+part in slices.
 
 Setting `REVIEW_PROVIDER=manual` is the owner's switch, made in the repository
 variables after the PR carrying this mode has merged. That PR itself must be
