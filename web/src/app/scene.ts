@@ -36,6 +36,7 @@
 import type { Station } from "./location";
 export { GLANCE_ROWS, MOVEMENTS } from "./scene-consts";
 import { frame, type FrameState } from "../engine/frame";
+import { useZone } from "../engine/civil";
 import { sceneBand, sceneEarth, sceneLight, sceneMarks, sceneMoon, sceneSun } from "./scene-core";
 import { sceneConstellation, scenePlanets, sceneReadouts, sceneRete, sceneSpoken, sceneTonight } from "./scene-plinth";
 
@@ -47,6 +48,10 @@ export interface SceneRequest {
   /** The real present, for the gnomon and the verse of the day. */
   readonly nowUnixMillis: number;
   readonly station: Station;
+  /** What to call the station — "Fort Worth", "12 mi NW of Fort Worth" —
+   * named by the bundled city list (DEC-060). Absent until the list has
+   * loaded, when the coordinates stand in. */
+  readonly stationName?: string;
   /** The ring the viewer tapped, or null for honest weights all round. */
   readonly lit: string | null;
   /** The constellation the viewer chose in the Constellations view, or null. */
@@ -155,7 +160,9 @@ export interface SceneReadouts {
    * date when it is not the displayed one, "at 6:41 am Sun Nov 15". "" when
    * there is no next event. The same instant the countdown counts to. */
   readonly heroAt: string;
-  /** "readouts in CDT — …" when the device clock is not the station's; else "". */
+  /** "readouts in CDT — …" when the device clock is not the station's; with a
+   * picked city (DEC-060), "readouts on Tokyo time (Asia/Tokyo) — 15h ahead
+   * of this device" when that clock is not the device's; else "". */
   readonly zoneNote: string;
   readonly sunRise: string;
   readonly sunSet: string;
@@ -168,8 +175,14 @@ export interface SceneReadouts {
    * or "no moonset for two days" when the moon rises and stays up. */
   readonly moonRise: string;
   readonly moonSet: string;
+  /** The station as shown on its toggle: "Fort Worth", "12 mi NW of Fort
+   * Worth", or "40.0°N 74.0°W" when no city is near or the list is not in. */
   readonly station: string;
+  /** The station in full for a screen reader and a tooltip: name, coordinates
+   * and the clock in use. */
+  readonly stationLabel: string;
   readonly clock: string;
+  /** The clock's short name: the device's, or the picked city's ("GMT+9"). */
   readonly zone: string;
   /** The displayed instant in the dialect of the browser's own date-and-time
    * field, "2026-11-14T15:10:25" (app/timeentry.ts). The shell writes it into
@@ -293,6 +306,10 @@ export interface Scene {
  * memos; this function keeps only the frame.
  */
 export function scene(request: SceneRequest): Scene {
+  // Every local reading below is on the station's clock: a picked city's
+  // zone, or the device's own (DEC-060). Set from the request, so the scene
+  // stays a function of its arguments.
+  useZone(request.station.tz);
   const f = frameFor(request);
   const input = { frame: f, request };
   return {

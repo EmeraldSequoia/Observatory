@@ -231,7 +231,7 @@
 
     /* Station entry hides behind the coordinates: the readout is the
        control (DEC-028). Tap the coordinates to open it; it closes on success. */
-    .station-toggle{font-family:var(--mono);background:transparent;border:none;
+    .station-toggle{overflow-wrap:anywhere;font-family:var(--mono);background:transparent;border:none;
       cursor:pointer;padding:0;text-align:left;width:100%;color:inherit;
       border-bottom:1px dotted transparent}
     .station-toggle:hover{border-bottom-color:var(--ink-mid)}
@@ -254,7 +254,30 @@
     /* Offsets count from the padding box, so -3px is 2px past the 1px border. */
     .stationbar button::after{content:"";position:absolute;inset:-3px}
     .stationbar button:hover{color:var(--ink-hi);border-color:var(--ink-mid)}
-    #station-status{display:block;margin-top:5px;font-size:11px;letter-spacing:.1em;
+    /* City search (DEC-060): the first thing in the station editor, because a
+       name is what most people know of where they are. The list ships with the app,
+       so it answers as fast as the reader types, online or not. The field and
+       each result are full 44px targets (DEC-048/053): unlike the coordinate
+       fields, they are the editor's main road, and the list sits in the flow
+       of the open bay rather than floating over the moon's readout. */
+    .citysearch{flex:1 1 100%;min-width:0}
+    .stationbar .citysearch input{width:100%;min-height:44px;text-align:left;
+      font-family:var(--serif);font-size:16px;padding:10px 8px}
+    .stationbar .citysearch input::placeholder{color:var(--ink-mid);font-style:italic}
+    #city-list{list-style:none;margin:2px 0 0;padding:0;border:1px solid var(--hair)}
+    #city-list[hidden]{display:none}
+    .city-opt{overflow-wrap:anywhere;min-height:44px;padding:5px 8px;cursor:pointer;display:flex;flex-direction:column;
+      justify-content:center;border-top:1px solid var(--hair-soft)}
+    .city-opt:first-child{border-top:none}
+    .city-opt .n{font-family:var(--serif);font-size:14px;color:var(--ink-hi);line-height:1.2}
+    .city-opt .d{font-family:var(--caps);font-weight:600;font-size:12px;letter-spacing:.1em;
+      color:var(--ink-mid);line-height:1.3}
+    .city-opt:hover,.city-opt.active{background:var(--hair-soft)}
+    /* CC BY 4.0 asks for the credit where the data is used: under the search. */
+    .citycredit{flex:1 1 100%;display:flex;align-items:center;min-height:28px;
+      font-size:12px;letter-spacing:.04em}
+    .city-opt.active{outline:2px solid var(--sunlight);outline-offset:-2px}
+    #station-status{display:block;margin-top:5px;font-size:12px;letter-spacing:.1em;
       color:var(--sunlight)}
     #station-status:empty{display:none}
 
@@ -576,7 +599,7 @@
        open its photo and words squeezed the shared dial to about 210px — a
        thumbnail, its numerals unreadable. The dial keeps 320px (DEC-053) and
        the page scrolls instead, as Constellations already does. */
-    @media (min-width:721px){
+    @media screen and (min-width:721px){
       html[data-mode="planets"] body{overflow-y:auto;height:auto;min-height:100dvh}
       /* `contain:size` so the stage is sized by the column and not by the
          canvas it holds — otherwise the dial's last size becomes the stage's
@@ -586,6 +609,9 @@
          viewport were simply cut off at the bottom of a tablet, unreachable
          by any scroll. Kept as separate rules: a browser without :has() drops
          the whole list a selector it cannot parse appears in. */
+      /* The station editor and its results need scroll space too. */
+      body:has(.bay.open){overflow-y:auto;height:auto;min-height:100dvh}
+      body:has(.bay.open) #stage{min-height:344px;contain:size}
       body:has(.tonight.open){overflow-y:auto;height:auto;min-height:100dvh}
       body:has(.tonight.open) .stage{min-height:344px;contain:size}
       /* And the open date-and-time entry (DEC-057): its row comes out of the
@@ -741,7 +767,7 @@
       #firmament{position:absolute; height:100%}
 
       /* Chrome that cannot be operated on paper. */
-      .rail, .station-toggle, .modes, .focus-t, #now, #freeze, .tonight-toggle,
+      .rail, .station-toggle, #stationbar, #station-status, .modes, .focus-t, #now, #freeze, .tonight-toggle,
       .trouble{display:none}
       .plinth::before, .focus-context::before{display:none}
       /* The plinth's own scrim is the ground under the type; keep it. */
@@ -819,12 +845,20 @@
             aria-controls="stationbar" title="Change station">—</button>
           <div class="s"><b id="timeline">—</b> <span class="zone" id="zone"></span></div>
           <div class="stationbar" id="stationbar">
+            <div class="citysearch">
+              <input id="city-in" type="search" role="combobox" aria-autocomplete="list"
+                aria-expanded="false" aria-controls="city-list" aria-label="Search for a city"
+                placeholder="City" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search">
+              <ul id="city-list" role="listbox" aria-label="Cities" hidden></ul>
+            </div>
             <input id="lat-in" inputmode="decimal" autocomplete="off" aria-label="Latitude">
             <input id="lon-in" inputmode="decimal" autocomplete="off" aria-label="Longitude">
             <button id="set-station">SET</button>
             <button id="locate">LOCATE</button>
+            <a class="pcredit citycredit" id="city-credit" href="cities/ATTRIBUTION.md"
+              target="_blank" rel="noopener">Cities: GeoNames, CC BY 4.0</a>
           </div>
-          <span id="station-status"></span>
+          <span id="station-status" role="status" aria-live="polite"></span>
         </div>
       </div>
       <div class="rail" role="group" aria-label="Time travel">

@@ -12,6 +12,7 @@
  */
 import type { FrameState } from "../engine/frame";
 import { moonDay, moonSetOfDay } from "../engine/planets";
+import { civilDayKey } from "../engine/civil";
 import { FACE, localHoursOfDay } from "../ui/clockface";
 import { groundStrength } from "../ui/ground";
 import { moonDialHours } from "../ui/moon";
@@ -45,7 +46,7 @@ function memoByDay<T>(
   lon: number,
   compute: () => T,
 ): T {
-  const key = `${new Date(unixMillis).toDateString()}|${lat}|${lon}`;
+  const key = `${civilDayKey(unixMillis)}|${lat}|${lon}`;
   const hit = dayMemo.get(family);
   if (hit !== undefined && hit.key === key) return hit.value as T;
   const value = compute();

@@ -10,30 +10,38 @@
 
 import { nextEventOf, type EventBody, type HorizonEventKind } from "../engine/events";
 import { quarterMoon } from "../engine/quarters";
+import { civil, civilInstant } from "../engine/civil";
 
 export type StepUnit = "second" | "minute" | "hour" | "day" | "phase" | "month" | "year" | "century";
 
 export type StepDirection = 1 | -1;
 
-const daysInMonth = (year: number, monthIndex: number): number =>
-  new Date(year, monthIndex + 1, 0).getDate();
+/** Days in a month of the proleptic Gregorian calendar (zone-free). */
+const daysInMonth = (year: number, monthIndex: number): number => {
+  const d = new Date(0);
+  d.setUTCFullYear(year, monthIndex + 1, 0);
+  return d.getUTCDate();
+};
 
-function stepCalendar(base: Date, years: number, months: number, days: number): number {
-  const targetYear = base.getFullYear() + years;
-  const targetMonthRaw = base.getMonth() + months;
+/** Step by calendar in the zone in use (DEC-060), keeping the wall-clock time. */
+function stepCalendar(unixMillis: number, years: number, months: number, days: number): number {
+  const base = civil(unixMillis);
+  const targetYear = base.year + years;
+  const targetMonthRaw = base.month + months;
   // Normalize month overflow ourselves so we can clamp the day afterwards.
   const targetYearAdj = targetYear + Math.floor(targetMonthRaw / 12);
   const targetMonth = ((targetMonthRaw % 12) + 12) % 12;
-  const clampedDay = Math.min(base.getDate(), daysInMonth(targetYearAdj, targetMonth));
-  const d = new Date(base.getTime());
-  d.setFullYear(targetYearAdj, targetMonth, clampedDay);
-  if (days !== 0) d.setDate(d.getDate() + days);
-  return d.getTime();
+  const clampedDay = Math.min(base.day, daysInMonth(targetYearAdj, targetMonth));
+  // The day step rides the constructor's own overflow, as setDate did.
+  return civilInstant(
+    targetYearAdj, targetMonth, clampedDay + days,
+    base.hour, base.minute, base.second, base.millisecond,
+  );
 }
 
 /** Step a timestamp by one unit in the given direction. */
 export function stepTime(unixMillis: number, unit: StepUnit, dir: StepDirection): number {
-  const base = new Date(unixMillis);
+  const base = unixMillis;
   switch (unit) {
     case "second":
       return unixMillis + dir * 1000;

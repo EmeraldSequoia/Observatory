@@ -18,10 +18,12 @@
 import type { FrameState } from "../engine/frame";
 import { planetBoard, planetDays, sunDay, type PlanetDay, type PlanetTimes } from "../engine/planets";
 import { planetSeason } from "../engine/season";
+import { activeZone, civil, civilDayKey } from "../engine/civil";
 import { localHoursOfDay, RING_ORDER, ringFraction } from "../ui/clockface";
 import { PLANET_COLORS } from "../ui/theme";
 import { fmt12, fmt12c } from "./clock12";
-import { mismatchPhrase, zoneReport } from "./clockzone";
+import { stationClock } from "./clockzone";
+import { coordinateName } from "./cities";
 import { altAz, CONSTELLATIONS, isDarkEnough, skyEntry, tonightBoard, type SkyEntry } from "./constellations";
 import { eventAt, formatCountdown, nextSunEvent, whenLine } from "./hero";
 import { passionHours } from "./hours";
@@ -59,11 +61,11 @@ function safely<T>(fn: () => T, fallback: T): T {
 
 /* ————————————————————————————— keys ————————————————————————————— */
 
-const stationKey = (r: SceneRequest): string => `${r.station.lat}|${r.station.lon}`;
+const stationKey = (r: SceneRequest): string => `${r.station.lat}|${r.station.lon}|${r.station.tz ?? ""}`;
 
 /** Local calendar date + station: the key for every day-anchored value. */
 const dayKey = (r: SceneRequest): string =>
-  `${new Date(r.displayedUnixMillis).toDateString()}|${stationKey(r)}`;
+  `${civilDayKey(r.displayedUnixMillis)}|${stationKey(r)}`;
 
 /* ————————————————————————————— the sun's day ————————————————————————————— */
 
@@ -233,7 +235,7 @@ function moonLines(r: SceneRequest): { readonly rise: string; readonly set: stri
 
 const BLANK_READOUTS: SceneReadouts = {
   verse: "", verseRef: "", when: "", heroKind: "", heroValue: "", heroAt: "", zoneNote: "",
-  sunRise: "", sunSet: "", moonPhase: "", moonRise: "", moonSet: "", station: "", clock: "", zone: "",
+  sunRise: "", sunSet: "", moonPhase: "", moonRise: "", moonSet: "", station: "", stationLabel: "", clock: "", zone: "",
   entryValue: "", passion: "", ringEcho: "",
 };
 
@@ -260,12 +262,13 @@ export function sceneReadouts(input: PlinthInput): SceneReadouts {
     // carried it into.
     const when = whenLine(t, r.nowUnixMillis, isTravelled(r));
 
-    // Times are rendered in the device's zone; say so, and say when that is not
-    // the clock the station keeps (a New York sunrise on a Chicago clock).
-    const zone = zoneReport(t, station.lon);
-    const zoneNote = zone.mismatched
-      ? `readouts in ${zone.label} — ${mismatchPhrase(zone.offsetDeltaHours)}`
-      : "";
+    // Name the clock the times are in: a picked city's own (DEC-060), or the
+    // device's — and say when that is not the clock the station keeps (a New
+    // York sunrise on a Chicago clock).
+    const zone = stationClock(t, station);
+    const zoneNote = zone.note;
+    const coords = coordinateName(station.lat, station.lon);
+    const stationName = r.stationName ?? coords;
 
     const sd = sunDayNow(r);
     const sunRise = sd.riseUnixMillis === null ? "—" : `↑${fmt12(sd.riseUnixMillis)}`;
@@ -291,7 +294,12 @@ export function sceneReadouts(input: PlinthInput): SceneReadouts {
       moonPhase: phaseName(s.moon.phaseAngleDeg),
       moonRise: moon.rise,
       moonSet: moon.set,
-      station: `${Math.abs(station.lat).toFixed(1)}°${station.lat >= 0 ? "N" : "S"} ${Math.abs(station.lon).toFixed(1)}°${station.lon >= 0 ? "E" : "W"}`,
+      station: stationName,
+      stationLabel: [
+        station.city ?? (stationName === coords ? "" : stationName),
+        coords,
+        station.tz === undefined ? `${zone.label}, this device's clock` : `${zone.label}, ${station.tz}`,
+      ].filter((p) => p !== "").join(" · "),
       clock: fmt12(t),
       zone: zone.label,
       entryValue: toEntryValue(t),
@@ -335,7 +343,7 @@ function seasonNote(name: string, r: SceneRequest): string {
     const s = planetSeason(name, r.displayedUnixMillis, r.station.lat, r.station.lon);
     return s.nowInSeason || s.fromUnixMillis === null
       ? ""
-      : `season from ${new Date(s.fromUnixMillis).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+      : `season from ${new Date(s.fromUnixMillis).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: activeZone() })}`;
   }, "");
   seasonCache.set(key, note);
   return note;
@@ -462,8 +470,8 @@ export function sceneTonight(input: PlinthInput): SceneTonight {
 
 /** "↓4:05 am Thu" — a time, with the weekday when it falls on another date. */
 function dayTagged(prefix: string, unixMillis: number, displayed: number): string {
-  const d = new Date(unixMillis);
-  const tag = d.getDate() === new Date(displayed).getDate() ? "" : ` ${WEEKDAY[d.getDay()] ?? ""}`;
+  const d = civil(unixMillis);
+  const tag = d.day === civil(displayed).day ? "" : ` ${WEEKDAY[d.weekday] ?? ""}`;
   return `${prefix}${fmt12(unixMillis)}${tag}`;
 }
 

@@ -296,3 +296,36 @@ describe("the rail's controls look pressable and show a press (DEC-053, DEC-057)
     expect(exact(":is(#now,#freeze,#time-toggle):focus-visible")).toMatch(/outline-offset\s*:\s*-\d/);
   });
 });
+
+describe("the city search is a full-size road into the station editor (DEC-060)", () => {
+  const rules = (): [string, string][] =>
+    [...css().matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => [
+      (m[1] as string).trim().replace(/\s+/g, " "),
+      m[2] as string,
+    ]);
+  const exact = (selector: string): string => {
+    const hit = rules().find(([s]) => s === selector);
+    expect(hit, `${selector} has no rule`).toBeDefined();
+    return (hit as [string, string])[1];
+  };
+  const px = (decls: string, prop: string): number =>
+    parseFloat(new RegExp(`${prop}\\s*:\\s*([\\d.]+)px`).exec(decls)?.[1] ?? "0");
+
+  it("is a labelled combobox over a listbox, with a polite status for no match", () => {
+    expect(indexHtml).toMatch(/<input id="city-in"[^>]*role="combobox"[^>]*aria-controls="city-list"[^>]*aria-label="Search for a city"/);
+    expect(indexHtml).toMatch(/<ul id="city-list" role="listbox"/);
+    expect(indexHtml).toMatch(/<span id="station-status" role="status" aria-live="polite">/);
+  });
+  it("the field and every result are 44px targets, and the field does not zoom a phone", () => {
+    const field = exact(".stationbar .citysearch input");
+    expect(px(field, "min-height")).toBe(TARGET_PX);
+    expect(px(field, "font-size")).toBeGreaterThanOrEqual(FIELD_NO_ZOOM_PX);
+    expect(px(exact(".city-opt"), "min-height")).toBe(TARGET_PX);
+  });
+  it("the highlighted result is marked by the gold ring, not colour alone", () => {
+    expect(exact(".city-opt.active")).toMatch(/outline\s*:\s*2px solid var\(--sunlight\)/);
+  });
+  it("credits GeoNames (CC BY 4.0) where the list is used", () => {
+    expect(indexHtml).toMatch(/<a class="pcredit citycredit" id="city-credit" href="cities\/ATTRIBUTION.md"[^>]*>Cities: GeoNames, CC BY 4.0<\/a>/);
+  });
+});

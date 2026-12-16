@@ -10,6 +10,7 @@
  * tell. These three lines read as one sentence: Sat Nov 14 · 3:10 pm —
  * Sunset in 1h 42m — at 4:52 pm.
  */
+import { civil } from "../engine/civil";
 import { fmt12, fmt12s } from "./clock12";
 
 export interface SunEvent {
@@ -49,11 +50,11 @@ const MONTHS = [
  * after stepping twelve months it is the one thing that says so.
  */
 export function dateWords(unixMillis: number, presentUnixMillis: number): string {
-  const d = new Date(unixMillis);
-  const words = `${WEEKDAYS[d.getDay()] ?? ""} ${MONTHS[d.getMonth()] ?? ""} ${d.getDate()}`;
-  return d.getFullYear() === new Date(presentUnixMillis).getFullYear()
+  const d = civil(unixMillis);
+  const words = `${WEEKDAYS[d.weekday] ?? ""} ${MONTHS[d.month] ?? ""} ${d.day}`;
+  return d.year === civil(presentUnixMillis).year
     ? words
-    : `${words}, ${d.getFullYear()}`;
+    : `${words}, ${d.year}`;
 }
 
 /**
@@ -76,10 +77,10 @@ export function whenLine(displayedUnixMillis: number, nowUnixMillis: number, tra
  * after dark. Always the event's own date and local time, never a guess.
  */
 export function eventAt(eventUnixMillis: number, displayedUnixMillis: number): string {
-  const event = new Date(eventUnixMillis);
-  const shown = new Date(displayedUnixMillis);
-  const sameDate = event.getFullYear() === shown.getFullYear()
-    && event.getMonth() === shown.getMonth() && event.getDate() === shown.getDate();
+  const event = civil(eventUnixMillis);
+  const shown = civil(displayedUnixMillis);
+  const sameDate = event.year === shown.year
+    && event.month === shown.month && event.day === shown.day;
   return sameDate
     ? `at ${fmt12(eventUnixMillis)}`
     : `at ${fmt12(eventUnixMillis)} ${dateWords(eventUnixMillis, displayedUnixMillis)}`;

@@ -6,8 +6,8 @@
  *
  * The control is the browser's own date-and-time field, so on a phone it is
  * the system's picker and nobody has to learn ours. That field speaks one
- * dialect — "2026-11-14T15:10:25", wall-clock time in the device's zone, no
- * offset — and this module is the two directions of it: the string the field
+ * dialect — "2026-11-14T15:10:25", wall-clock time on the instrument's clock (the
+ * device's zone, or a picked city's, DEC-060), no offset — and this module is the two directions of it: the string the field
  * should hold for an instant, and the instant a string from the field means.
  * Pure, so the edges are tested without a browser.
  *
@@ -17,6 +17,8 @@
  * one of those is `null` here — "no instant" — and the caller leaves the
  * instrument where it is.
  */
+
+import { civil, civilInstant } from "../engine/civil";
 
 /** The earliest year the field accepts. Not an astronomical limit: a typed
  * year arrives a digit at a time, and under 1000 is what a year looks like
@@ -37,11 +39,12 @@ const two = (n: number): string => String(n).padStart(2, "0");
  * year the field cannot show), which the field displays as empty.
  */
 export function toEntryValue(unixMillis: number): string {
-  const d = new Date(unixMillis);
-  const year = d.getFullYear();
+  if (!Number.isFinite(unixMillis)) return "";
+  const d = civil(unixMillis);
+  const year = d.year;
   if (!Number.isFinite(year) || year < ENTRY_MIN_YEAR || year > ENTRY_MAX_YEAR) return "";
-  return `${String(year).padStart(4, "0")}-${two(d.getMonth() + 1)}-${two(d.getDate())}` +
-    `T${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
+  return `${String(year).padStart(4, "0")}-${two(d.month + 1)}-${two(d.day)}` +
+    `T${two(d.hour)}:${two(d.minute)}:${two(d.second)}`;
 }
 
 /** "YYYY-MM-DDTHH:MM", optionally ":SS" and a fraction the field may append. */
@@ -67,10 +70,11 @@ export function parseEntry(value: string): number | null {
   if (year < ENTRY_MIN_YEAR || year > ENTRY_MAX_YEAR) return null;
   if (month < 1 || month > 12 || day < 1 || day > 31) return null;
   if (hour > 23 || minute > 59 || second > 59) return null;
-  const d = new Date(year, month - 1, day, hour, minute, second, 0);
+  const t = civilInstant(year, month - 1, day, hour, minute, second, 0);
+  if (!Number.isFinite(t)) return null;
   // The date must be one the calendar has; the time may have been moved by
   // a daylight-saving gap, which can only move it forward within the day.
-  if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) return null;
-  const t = d.getTime();
-  return Number.isFinite(t) ? t : null;
+  const d = civil(t);
+  if (d.year !== year || d.month !== month - 1 || d.day !== day) return null;
+  return t;
 }

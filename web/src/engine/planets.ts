@@ -10,6 +10,7 @@
  * meaningfully by the minute, not by the second.
  */
 import { Body, Equator, Horizon, Observer, SearchHourAngle, SearchRiseSet } from "astronomy-engine";
+import { civil, civilInstant } from "./civil";
 
 export const PLANETS: ReadonlyArray<readonly [string, Body]> = [
   ["Mercury", Body.Mercury],
@@ -90,9 +91,9 @@ function bodyDay(
   latitudeDeg: number,
   longitudeDeg: number,
 ): MoonDay {
-  const d = new Date(unixMillis);
-  const midnight = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
-  const nextMidnight = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0);
+  const d = civil(unixMillis);
+  const midnight = new Date(civilInstant(d.year, d.month, d.day));
+  const nextMidnight = new Date(civilInstant(d.year, d.month, d.day + 1));
   const observer = new Observer(latitudeDeg, longitudeDeg, 0);
   const rise = toUnixOrNull(SearchRiseSet(body, observer, +1, midnight, 2));
   if (rise === null || rise >= nextMidnight.getTime()) {
@@ -169,9 +170,9 @@ export function moonSetOfDay(
   latitudeDeg: number,
   longitudeDeg: number,
 ): number | null {
-  const d = new Date(unixMillis);
-  const midnight = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
-  const nextMidnight = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0);
+  const d = civil(unixMillis);
+  const midnight = new Date(civilInstant(d.year, d.month, d.day));
+  const nextMidnight = new Date(civilInstant(d.year, d.month, d.day + 1));
   const observer = new Observer(latitudeDeg, longitudeDeg, 0);
   const set = toUnixOrNull(SearchRiseSet(Body.Moon, observer, -1, midnight, 2));
   return set === null || set >= nextMidnight.getTime() ? null : set;

@@ -175,7 +175,8 @@ try {
       visible: !document.getElementById("focus-context")?.hidden,
     }));
     assert.equal(ctx.visible, true);
-    assert.equal(ctx.station, "40.0°N 74.0°W");
+    // Named by the nearest city since DEC-060: 40°N 74°W is 13.7 km from Brick, NJ.
+    assert.equal(ctx.station, "Brick");
     assert.match(ctx.clock, /^\d{1,2}:\d{2} [ap]m$/);
 
     // Never-risers are left out of both lists by design (DEC-030); their

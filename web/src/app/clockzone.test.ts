@@ -74,3 +74,27 @@ describe("mismatchPhrase", () => {
     expect(mismatchPhrase(3)).toBe("3h ahead of the station");
   });
 });
+
+describe("stationClock — a picked city's clock is named (DEC-060)", () => {
+  it("a city zone gives its own label and says how it differs from the device", async () => {
+    const { stationClock } = await import("./clockzone");
+    const t = Date.UTC(2026, 11, 4, 18, 0);
+    const deviceH = -new Date(t).getTimezoneOffset() / 60;
+    const c = stationClock(t, { lon: 139.69, tz: "Asia/Tokyo", city: "Tokyo, Tokyo, JP" });
+    expect(c.label).toMatch(/GMT\+9|JST/);
+    if (deviceH === 9) expect(c.note).toBe("");
+    else expect(c.note).toMatch(/^readouts on Tokyo time \(Asia\/Tokyo\) — \d+h( \d+m)? (ahead of|behind) this device$/);
+  });
+  it("a half-hour zone is worded in hours and minutes", async () => {
+    const { stationClock } = await import("./clockzone");
+    const t = Date.UTC(2026, 11, 4, 18, 0);
+    const deviceMin = -new Date(t).getTimezoneOffset();
+    const c = stationClock(t, { lon: 77.2, tz: "Asia/Kolkata", city: "New Delhi, Delhi, IN" });
+    if (deviceMin % 60 === 0) expect(c.note).toMatch(/\d+h 30m/);
+  });
+  it("a typed spot keeps the device clock and the old mismatch note", async () => {
+    const { stationClock, zoneReport } = await import("./clockzone");
+    const t = Date.UTC(2026, 11, 4, 18, 0);
+    expect(stationClock(t, { lon: -74 }).label).toBe(zoneReport(t, -74).label);
+  });
+});
