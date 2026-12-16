@@ -785,10 +785,11 @@
       thead{display:table-header-group}
     }
     .sites{border-top:1px solid var(--hair);padding:12px 0;font:16px/1.4 var(--serif)}
-    .sites h3{font:700 12px var(--caps);letter-spacing:.12em;text-transform:uppercase}
+    .sites ul{list-style:none;padding:0;margin:0}
+    .sites h2{font:700 12px var(--caps);letter-spacing:.12em;text-transform:uppercase}
     .sites p{margin:6px 0;overflow-wrap:anywhere}
     .site-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:6px 0}
-    .sites :is(input,button){min-width:0;min-height:44px;border:1px solid var(--hair);
+    .sites :is(input,button){min-width:0;min-height:44px;border:1px solid var(--ink-mid);
       background:transparent;border-radius:5px;padding:6px 10px;font:inherit;color:inherit;overflow-wrap:anywhere}
     .sites button{cursor:pointer}
     .sites button:hover{border-color:var(--sunlight)}
@@ -892,14 +893,14 @@
         </div>
         <span id="station-status" role="status" aria-live="polite"></span>
         <section id="sites" class="sites" aria-label="Saved sites" hidden>
-          <h3>Saved sites</h3>
+          <h2>Saved sites</h2>
           <p id="site-current"></p>
           <div class="site-row">
             <input id="site-name" placeholder="Name this site" aria-label="Site name" maxlength="40" autocomplete="off">
             <button id="save-site">Save current</button>
           </div>
           <p id="site-notice" role="status"></p>
-          <div id="site-list"></div>
+          <ul id="site-list"></ul>
         </section>
         <div class="rail" role="group" aria-label="Time travel">
         <div id="steppers" style="display:contents"></div>
