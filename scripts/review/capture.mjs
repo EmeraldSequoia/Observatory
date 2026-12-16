@@ -177,20 +177,32 @@ export async function capture(url, output) {
           await page.locator('#stationbar').waitFor({ state: 'hidden' });
           await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
           await settle(page);
-          await page.locator('#observing-toggle').click();
           const rail = await page.locator('.rail-acts').boundingBox();
           const lastStep = await page.locator('.cell').last().boundingBox();
           assert(rail.y >= lastStep.y + lastStep.height - 1, 'Tablet clock actions crowd the step labels');
-          await page.locator('#orbit-open').click();
-          await page.locator('#orbit-list li').nth(7).waitFor();
-          await page.locator('#orbit-close').click();
-          await page.locator('#observing-toggle').click();
           await page.locator('#sky').click();
           await page.locator('#earth-dialog').waitFor({ state: 'visible' });
           await page.locator('#earth-dialog img').evaluate(img => img.decode());
           assert(await page.locator('#earth-map').evaluate(el => getComputedStyle(el).touchAction === 'manipulation'),
             'the map should allow scrolling and pinch zoom');
+          await page.locator('#earth-close').click();
+          await page.locator('#observing-toggle').click();
+          await page.locator('#orbit-open').click();
+          await page.locator('#orbit-list li').nth(7).waitFor();
           await settle(page);
+          const chart = await page.locator('#orbit-chart').boundingBox();
+          const last = await page.locator('#orbit-list li').nth(7).boundingBox();
+          assert(chart && chart.y >= 0 && last && last.y + last.height <= viewport.height,
+            'open orrery must fit the chart and all eight readings');
+          // Keep checking the dialogs, then frame the two rows at rest (DEC-070).
+          await page.locator('#orbit-close').click();
+          await page.locator('#observing-toggle').click();
+          await page.locator('#observing').waitFor({ state: 'hidden' });
+          await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+          await settle(page);
+          const actions = await page.locator('.rail-acts').boundingBox();
+          assert(actions && actions.y >= 0 && actions.y + actions.height <= viewport.height,
+            'tablet evidence must show the complete clock actions');
         }
         if (ledgerFrame) {
           // At the fixed September instant the season date fits as a unit.
