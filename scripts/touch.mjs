@@ -92,7 +92,7 @@ const CLEARANCE = 2;
  *  listed: how many planets are up depends on the date, so they are matched
  *  by class, and there must be at least one. */
 const TABS = ["tab-day4", "tab-constellations", "tab-planets"];
-const COMMON = [...TABS, "guide-toggle", "screen-toggle", "Share this view", "share-area", "share-copy"];
+const COMMON = [...TABS, "guide-toggle", "Share this view", "share-area", "share-copy"];
 const EXPECTED = [
   ...COMMON,
   "Site name", "save-site", "station", "Latitude", "Longitude", "set-station", "locate",
@@ -311,7 +311,11 @@ const measure = (page) => page.evaluate((STEP) => {
     }
     return { tab: tab.id, slop: r.top - top, points, under: [...new Set(under)] };
   });
-  return { controls, containers, rail, slops, texts, pageWidth,
+  // Probe the browser independently of the button, so hiding a supported
+  // control or exposing an unsupported one still fails the audit.
+  const fullscreen = Boolean(document.fullscreenElement || (document.fullscreenEnabled &&
+    typeof document.documentElement.requestFullscreen === "function" && typeof document.exitFullscreen === "function"));
+  return { controls, containers, rail, slops, texts, pageWidth, fullscreen,
     dialWidth: document.getElementById("sky")?.getBoundingClientRect().width ?? 0,
     viewportMeta: document.querySelector("meta[name=viewport]")?.getAttribute("content") ?? "" };
 }, 0.5);
@@ -336,7 +340,8 @@ const checkText = (vp, view, texts, pageWidth, width) => {
 };
 
 /** Hit boxes for one view: every control reaches its floor, none steals. */
-const checkTargets = (vp, view, controls, expected) => {
+const checkTargets = (vp, view, { controls, fullscreen }, required) => {
+  const expected = fullscreen ? [...required, "screen-toggle"] : required;
   const named = controls.filter((c) => !isRow(c) && !isSkyRow(c) && !isKey(c) && !isPlanetJump(c)).map((c) => c.label);
   const missing = expected.filter((name) => !named.includes(name));
   assert.deepEqual(missing, [], `${vp} ${view}: controls missing: ${missing.join(", ")}`);
@@ -376,7 +381,7 @@ const checkTargets = (vp, view, controls, expected) => {
 
 const check = (vp, measured, width) => {
   const { controls, containers, rail, slops, viewportMeta } = measured;
-  checkTargets(vp, "Stargazer", controls, EXPECTED);
+  checkTargets(vp, "Stargazer", measured, EXPECTED);
   assert(controls.some(isRow), `${vp}: no tonight rows`);
   assert.deepEqual(controls.filter(isKey).map((c) => c.label), ["Mercury", "Venus", "Mars", "Jupiter", "Saturn"],
     `${vp}: the ring key is not five buttons in ring order`);
@@ -504,7 +509,7 @@ try {
     await page.waitForFunction(() => document.querySelector("#planets-list .pdetail:not([hidden])") !== null);
     await settle(page);
     const planets = await measure(page);
-    checkTargets(vp.name, "Planets", planets.controls, COMMON);
+    checkTargets(vp.name, "Planets", planets, COMMON);
     assert(planets.controls.filter((c) => c.classes.includes("pbtn")).length === 5, `${vp.name}: five planet rows`);
     assert(planets.controls.filter(isPlanetJump).length === 3, `${vp.name}: the open row's RISE, PEAK and SET jumps`);
     checkText(vp.name, "Planets", planets.texts, planets.pageWidth, vp.width);
@@ -522,7 +527,7 @@ try {
     await page.locator("#sky-rising button.crow").first().waitFor({ state: "visible" });
     await settle(page);
     const sky = await measure(page);
-    checkTargets(vp.name, "Constellations", sky.controls, COMMON);
+    checkTargets(vp.name, "Constellations", sky, COMMON);
     assert(sky.controls.filter(isSkyRow).length >= 40, `${vp.name}: the constellation lists are short (${sky.controls.filter(isSkyRow).length} rows)`);
     checkText(vp.name, "Constellations", sky.texts, sky.pageWidth, vp.width);
     await page.evaluate(() => window.scrollTo(0, 0));
