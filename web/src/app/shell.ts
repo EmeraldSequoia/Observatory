@@ -1244,7 +1244,9 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
       const h = Math.round(stage.getBoundingClientRect().height);
       if (h === lastH) return; // ignore the resize we just caused ourselves
       lastH = h;
-      handlers.onResize();
+      // Fitting the dial can resize the observed stage. Defer that write until
+      // WebKit has delivered this frame's layout notifications.
+      win.requestAnimationFrame(() => handlers.onResize());
     }).observe(stage);
   }
 
