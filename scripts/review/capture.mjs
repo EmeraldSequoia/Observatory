@@ -151,6 +151,8 @@ export async function capture(url, output) {
         await settle(page);
         // Frame the Moon gauges in the open observing controls (DEC-067).
         if (state === 'month') {
+          assert(await page.locator('#gauge-body').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 16),
+            'gauge picker must keep its 16px focus size');
           await page.locator('#gauges').evaluate((el) => el.scrollIntoView({ block: 'center' }));
           await settle(page);
         }

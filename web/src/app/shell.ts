@@ -1022,10 +1022,14 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   }
   // Capture before another control changes the clock, station or view.
   doc.addEventListener("click", (e) => {
-    if (e.target === els.screenToggle || e.target === els.guideToggle) return;
+    // Reading a different bearing leaves the running clock alone.
+    if (e.target === els.screenToggle || e.target === els.guideToggle ||
+        (els.gauges && e.composedPath().includes(els.gauges))) return;
     if (e.target !== els.play && e.target !== els.reverse) motion.stop();
   }, true);
-  doc.addEventListener("input", motion.stop, true);
+  doc.addEventListener("input", (e) => {
+    if (e.target !== els.gaugeBody) motion.stop();
+  }, true);
   dial?.addEventListener("pointerdown", motion.stop);
   els.observingToggle?.addEventListener("click", () => {
     if (!els.observing) return;

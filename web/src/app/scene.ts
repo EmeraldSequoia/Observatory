@@ -320,8 +320,9 @@ export interface Scene {
   readonly marks: SceneMarks;
   readonly readouts: SceneReadouts;
   readonly tonight: SceneTonight;
-  /** The five wandering stars in ring order, always all five (REQ-014). */
+  /** Sun and Moon, plus the five planets when positions are available (DEC-067). */
   readonly gauges: readonly SceneGauge[];
+  /** The five wandering stars in ring order, always all five (REQ-014). */
   readonly planets: readonly ScenePlanet[];
   /** The chosen constellation, or null when none is chosen or it is unknown. */
   readonly constellation: SceneConstellation | null;

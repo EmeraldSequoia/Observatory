@@ -87,6 +87,14 @@ try {
     await page.locator("#prev-year").tap();
     assert.equal(await instant(), before);
     await page.locator("#play").tap();
+    await page.locator("#gauge-toggle").tap();
+    assert.equal(await page.locator("#play").getAttribute("aria-pressed"), "true", "opening gauges stopped playback");
+    await page.locator("#gauge-body").selectOption({ label: "Sun" });
+    assert.equal(await page.locator("#play").getAttribute("aria-pressed"), "true", "switching objects stopped playback");
+    assert(await page.locator("#gauge-body").evaluate(e => parseFloat(getComputedStyle(e).fontSize) >= 16));
+    const angle = await direction("alt-needle");
+    await page.waitForFunction(a => document.querySelector("#alt-needle").transform.baseVal.getItem(0).angle !== a, angle);
+    await page.locator("#gauge-toggle").tap();
     const start = await instant();
     await page.waitForFunction((v) => document.querySelector("#when").innerText !== v, start);
     await page.locator("#play").tap();
