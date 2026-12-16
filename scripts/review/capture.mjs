@@ -149,7 +149,7 @@ export async function capture(url, output) {
           window.scrollTo({ left: 0, top: Math.round(top), behavior: 'instant' });
         }, ledgerFrame);
         await settle(page);
-        // Frame the saved station with the observing controls (DEC-063).
+        // Frame the Moon gauges in the open observing controls (DEC-067).
         if (state === 'month') {
           await page.locator('#gauges').evaluate((el) => el.scrollIntoView({ block: 'center' }));
           await settle(page);
