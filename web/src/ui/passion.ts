@@ -57,6 +57,7 @@ export function drawPassionHours(
   R: number,
   dpr: number,
   band: SceneBand,
+  dialRotation = 0,
 ): void {
   if (band.passion === null) return;
   const { fromHours, toHours } = band.passion;
@@ -123,6 +124,7 @@ export function drawPassionHours(
   const centre = pointOnCircle(hourToAngle(midHours(fromHours, toHours)), rOut + arm * 1.45);
   ctx.save();
   ctx.translate(centre.x, centre.y);
+  ctx.rotate(-dialRotation);
   ctx.lineCap = "round";
   ctx.shadowColor = "rgba(247,222,147,0.75)";
   ctx.shadowBlur = 5 * dpr;

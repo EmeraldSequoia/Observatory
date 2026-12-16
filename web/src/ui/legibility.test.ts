@@ -258,7 +258,7 @@ describe("the rail's controls look pressable and show a press (DEC-053, DEC-057)
   it("gives every rail control a pressed state, in colour alone", () => {
     const active = rules().filter(([s]) => s.includes(":active"));
     const selectors = active.map(([s]) => s).join(" , ");
-    for (const control of [".cell button", ".jump", "#now", "#freeze", "#time-toggle"]) {
+    for (const control of [".cell button", ".jump", "#now", "#freeze", "#time-toggle", "#observing-toggle"]) {
       expect(selectors, `${control} has no :active rule`).toContain(control);
     }
     // Nothing grows, shrinks or slides under a finger, with or without reduced
@@ -291,8 +291,8 @@ describe("the rail's controls look pressable and show a press (DEC-053, DEC-057)
 
   it("keeps the gold focus ring on every rail control, inside the cells the words fill", () => {
     const focus = rules().filter(([s]) => s.includes(":focus-visible")).map(([s]) => s).join(" , ");
-    for (const control of ["#now", "#freeze", "#time-toggle"]) expect(focus).toContain(control);
-    expect(exact(":is(#now,#freeze,#time-toggle):focus-visible")).toMatch(/outline-offset\s*:\s*-\d/);
+    for (const control of ["#now", "#freeze", "#time-toggle", "#observing-toggle"]) expect(focus).toContain(control);
+    expect(exact(":is(#now,#freeze,#time-toggle,#observing-toggle):focus-visible")).toMatch(/outline-offset\s*:\s*-\d/);
   });
 });
 
