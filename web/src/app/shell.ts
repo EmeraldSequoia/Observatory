@@ -1384,6 +1384,8 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     /** The sun drag in progress (app/scrub.ts), and the hours already reported. */
     let drag: DragState | null = null;
     let reportedHours = 0;
+    const overEarth = (p: { x: number; y: number }): boolean =>
+      els.viewDay4?.hidden === false && Math.hypot(p.x, p.y) < R * FACE.earth;
     let pressedEarth = false;
     let pressedRing: string | null = null;
     let pressedAt = { x: 0, y: 0 };
@@ -1453,7 +1455,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
         e.preventDefault();
         return;
       }
-      if (Math.hypot(p.x, p.y) < R * FACE.earth) {
+      if (overEarth(p)) {
         owner = e.pointerId;
         pressedEarth = true;
         pressedAt = p;
@@ -1482,7 +1484,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
         // coming back to where it started does not make it a tap again.
         if (!isTap(p.x - pressedAt.x, p.y - pressedAt.y, DPR)) pressedRing = null;
       } else {
-        dial.style.cursor = overSun(p) ? "grab" : (Math.hypot(p.x, p.y) < R * FACE.earth || overRing(p) !== null) ? "pointer" : "default";
+        dial.style.cursor = overSun(p) ? "grab" : (overEarth(p) || overRing(p) !== null) ? "pointer" : "default";
       }
     });
     dial.addEventListener("pointerup", (e) => {
