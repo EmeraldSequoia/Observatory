@@ -63,7 +63,7 @@ for (const engine of ENGINES) {
       });
       await page.goto(target.href, { waitUntil: "networkidle" });
       await page.locator("#rise").waitFor({ state: "visible" });
-      // The bundled list is in once the station is named by a city.
+      // The city list is in once the station is named by a city.
       await page.waitForFunction(() => !/^\d+\.\d°/.test(document.getElementById("station").textContent.trim()));
 
       await page.locator("#station").tap();

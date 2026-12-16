@@ -136,7 +136,7 @@ export interface ShellHandlers {
   readonly onStation: (station: Station) => void;
   readonly onLocate: () => void;
   /** Cities for what was typed in the station's search (DEC-060), best first;
-   * [] when nothing matches; null when the list is not in (its chunk failed
+   * [] when nothing matches; null when the list is not in (its file failed
    * to load), which is not the same as no match. */
   readonly searchCities: (query: string) => readonly CityOption[] | null;
   /** The viewer picked one of those cities, by its option id. */

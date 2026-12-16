@@ -13,6 +13,7 @@ import { scene, type Scene } from "./app/scene";
 import { bind, type Shell, type Stage } from "./app/shell";
 import { loadStation, saveStation, type Station } from "./app/location";
 import { cityIndex, cityLabel, placeName, type City, type CityIndex } from "./app/cities";
+import { loadCities } from "./app/citydata";
 import { useZone, zoneShortName } from "./engine/civil";
 import { loadMode, saveMode, type Mode } from "./app/mode";
 import { hintSeen, markHintSeen } from "./app/hint";
@@ -45,9 +46,9 @@ let station: Station = loadStation();
 useZone(station.tz);
 
 /* ————— the city list (DEC-060) —————
-   Bundled with the app as its own chunk and loaded once at boot, after the
-   first paint, so a search never touches the network and never waits. Until
-   it is in, the station is named by its coordinates. */
+   Shipped with the app as its own data file and fetched once at boot, after
+   the first paint, so a search never touches the network and never waits.
+   Until it is in, the station is named by its coordinates. */
 let cities: CityIndex | null = null;
 /** The last search's cities, which a pick refers to by index. */
 let cityResults: readonly City[] = [];
@@ -398,18 +399,14 @@ shell.showStation(station);
 shell.showHint(!hinted);
 nameStation();
 tick();
-void import("./app/cities-data").then((data) => {
-  cities = cityIndex({
-    zones: data.CITY_ZONES,
-    countries: data.CITY_COUNTRIES,
-    regions: data.CITY_REGIONS,
-    rows: data.CITY_ROWS,
-  });
+void loadCities().then((list) => {
+  // No list: the file did not arrive (the app was opened, then the network
+  // went) or did not pass its check. Coordinates still name the station and
+  // still set it; nothing is broken.
+  if (list === null) return;
+  cities = cityIndex(list);
   nameStation();
   tick();
-}, () => {
-  // The chunk did not arrive (the app was opened, then the network went).
-  // Coordinates still name the station and still set it; nothing is broken.
 });
 // The heavens move slowly; for those who ask for reduced motion, the
 // instrument follows them once a minute instead of every second.
