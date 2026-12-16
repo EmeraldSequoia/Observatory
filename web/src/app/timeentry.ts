@@ -22,7 +22,7 @@ import { civil, civilInstant } from "../engine/civil";
 
 /** The earliest year the field accepts. Not an astronomical limit: a typed
  * year arrives a digit at a time, and under 1000 is what a year looks like
- * while it is still being typed. The steppers reach earlier dates. */
+ * while it is still being typed. Stepping uses the same bounds. */
 export const ENTRY_MIN_YEAR = 1000;
 /** The latest: the field's own format has four digits for the year. */
 export const ENTRY_MAX_YEAR = 9999;
