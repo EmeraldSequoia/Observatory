@@ -184,6 +184,11 @@ try {
       assert(await page.locator("#share-area").isVisible());
       await sample(page, `${vp.name}/${mode}/share-open`);
       await share.click();
+      const guide = page.locator("#guide-toggle");
+      await guide.click();
+      assert(await page.locator("#field-guide figure").first().isVisible());
+      await sample(page, `${vp.name}/${mode}/guide-open`);
+      await guide.click();
       if (mode === "Stargazer") {
         await page.locator("#observing-toggle").click();
         const tonight = page.locator("#tonight-toggle");
