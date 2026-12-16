@@ -59,8 +59,15 @@ try {
       await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
       const dial = await page.locator("#sky").boundingBox();
       assert(dial.width >= 320, `open tools at ${width}: dial shrank to ${dial.width}px`);
-      assert(await page.evaluate(() => document.body.scrollHeight <= innerHeight ||
-        getComputedStyle(document.body).overflowY === "auto"), "expanded tools must allow scrolling");
+      assert(await page.evaluate(() => {
+        const end = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight) - innerHeight;
+        if (end <= 0) return true;
+        const start = scrollY;
+        scrollTo(0, end);
+        const reached = Math.abs(scrollY - end) <= 1 && getComputedStyle(document.documentElement).overflowY !== "hidden";
+        scrollTo(0, start);
+        return reached;
+      }), "expanded tools must allow scrolling to the bottom of the page");
     }
     for (const id of ["sun-bearing", "moon-bearing"]) assert.match(await page.locator("#" + id).innerText(), /az [0-9]+°/);
     assert.match(await page.locator("#twilight").innerText(), /Dawn .*am .*Dusk .*pm/);

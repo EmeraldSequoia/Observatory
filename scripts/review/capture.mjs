@@ -209,6 +209,8 @@ export async function capture(url, output) {
           await page.locator('#observing').waitFor({ state: 'hidden' });
           await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
           await settle(page);
+          assert(await page.evaluate(() => Math.max(document.body.scrollHeight,
+            document.documentElement.scrollHeight) <= innerHeight), 'resting tablet must fit');
           const actions = await page.locator('.rail-acts').boundingBox();
           assert(actions && actions.y >= 0 && actions.y + actions.height <= viewport.height,
             'tablet evidence must show the complete clock actions');
