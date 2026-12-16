@@ -42,7 +42,18 @@ import { sceneGauges, sceneConstellation, scenePlanets, sceneReadouts, sceneRete
 
 /* ————————————————————————————— request ————————————————————————————— */
 
+export interface SceneOrbit {
+  /** Marker centre in a 400-unit square, viewed from ecliptic north. */
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+  readonly number: string;
+  readonly name: string;
+  readonly reading: string;
+}
+
 export interface SceneRequest {
+  readonly showOrbits?: boolean;
   /** The instant the instrument shows (real now + travel offset). */
   readonly displayedUnixMillis: number;
   /** The real present, for the gnomon and the verse of the day. */
@@ -303,6 +314,7 @@ export interface Scene {
   readonly sun: SceneSun;
   readonly moon: SceneMoon;
   readonly earth: SceneEarth;
+  readonly orbits: readonly SceneOrbit[];
   /** In ring order, Mercury first. A planet without a rise and set that day is absent. */
   readonly rete: readonly SceneRing[];
   readonly marks: SceneMarks;
@@ -315,6 +327,19 @@ export interface Scene {
   readonly constellation: SceneConstellation | null;
   /** The dial in one plain paragraph, for aria-describedby (DEC-029). */
   readonly spoken: string;
+}
+
+/** North above the ecliptic, zero to the right, prograde counterclockwise. */
+export function diagram(orbits: FrameState["orbits"]): SceneOrbit[] {
+  return orbits.map(({ name, longitude, distanceAU }, index) => {
+    const radius = 30 + 22 * index;
+    const angle = longitude * Math.PI / 180;
+    return {
+      name, radius, number: String(index + 1),
+      x: 200 + radius * Math.cos(angle), y: 200 - radius * Math.sin(angle),
+      reading: name + " · " + (Number(longitude.toFixed(1)) % 360).toFixed(1) + "° · " + distanceAU.toFixed(2) + " AU",
+    };
+  });
 }
 
 /**
@@ -339,6 +364,7 @@ export function scene(request: SceneRequest): Scene {
     sun: sceneSun(input),
     moon: sceneMoon(input),
     earth: sceneEarth(input),
+    orbits: diagram(f.orbits),
     rete: sceneRete(input),
     marks: sceneMarks(input),
     readouts: sceneReadouts(input),
@@ -355,10 +381,10 @@ let frameMemo: FrameState | null = null;
 
 /** The engine frame for the displayed second at this station, memoised. */
 function frameFor(request: SceneRequest): FrameState {
-  const key = `${Math.floor(request.displayedUnixMillis / 1000)}|${request.station.lat}|${request.station.lon}`;
+  const key = `${Math.floor(request.displayedUnixMillis / 1000)}|${request.station.lat}|${request.station.lon}|${!!request.showOrbits}`;
   if (frameMemo === null || key !== frameKey) {
     frameKey = key;
-    frameMemo = frame(request.displayedUnixMillis, request.station.lat, request.station.lon);
+    frameMemo = frame(request.displayedUnixMillis, request.station.lat, request.station.lon, request.showOrbits);
   }
   return frameMemo;
 }

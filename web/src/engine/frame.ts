@@ -12,6 +12,8 @@
 import { brightLimb } from "./limb";
 import {
   Body,
+  Ecliptic,
+  HelioVector,
   Equator,
   Horizon,
   Illumination,
@@ -74,7 +76,16 @@ export interface EarthState {
   readonly subsolarLonDeg: number;
 }
 
+export interface OrbitPosition {
+  readonly name: string;
+  /** Heliocentric ecliptic longitude east from the equinox of date. */
+  readonly longitude: number;
+  readonly distanceAU: number;
+}
+
 export interface FrameState {
+  /** Empty unless requested by the teaching diagram. */
+  readonly orbits: readonly OrbitPosition[];
   readonly unixMillis: number;
   /** Greenwich apparent sidereal time in hours; drives the sidereal ring. */
   readonly siderealHours: number;
@@ -96,6 +107,7 @@ export function frame(
   unixMillis: number,
   latitudeDeg: number,
   longitudeDeg: number,
+  includeOrbits = false,
 ): FrameState {
   const date = new Date(unixMillis);
   const observer = new Observer(latitudeDeg, longitudeDeg, 0);
@@ -128,6 +140,11 @@ export function frame(
   return {
     unixMillis,
     siderealHours: gastHours,
+    orbits: includeOrbits ? [Body.Mercury, Body.Venus, Body.Earth, Body.Mars,
+      Body.Jupiter, Body.Saturn, Body.Uranus, Body.Neptune].map(name => {
+      const position = HelioVector(name, date);
+      return { name, longitude: Ecliptic(position).elon, distanceAU: position.Length() };
+    }) : [],
     sun: {
       altitudeDeg: sunHor.altitude,
       azimuthDeg: sunHor.azimuth,

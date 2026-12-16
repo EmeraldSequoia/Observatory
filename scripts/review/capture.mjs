@@ -182,7 +182,15 @@ export async function capture(url, output) {
           await page.locator('#earth-dialog img').evaluate(img => img.decode());
           assert(await page.locator('#earth-map').evaluate(el => getComputedStyle(el).touchAction === 'manipulation'),
             'the map should allow scrolling and pinch zoom');
+          await page.locator('#earth-close').click();
+          await page.locator('#observing-toggle').click();
+          await page.locator('#orbit-open').click();
+          await page.locator('#orbit-list li').nth(7).waitFor();
           await settle(page);
+          const chart = await page.locator('#orbit-chart').boundingBox();
+          const last = await page.locator('#orbit-list li').nth(7).boundingBox();
+          assert(chart && chart.y >= 0 && last && last.y + last.height <= viewport.height,
+            'tablet evidence must show the orrery and all eight readings');
         }
         if (ledgerFrame) {
           // A picture cannot fail by itself: the rows must really be in the frame.
