@@ -260,18 +260,18 @@
     .stationbar .citysearch input::placeholder{color:var(--ink-mid);font-style:italic}
     #city-list{list-style:none;margin:2px 0 0;padding:0;border:1px solid var(--hair)}
     #city-list[hidden]{display:none}
-    .city-opt{min-height:44px;padding:5px 8px;cursor:pointer;display:flex;flex-direction:column;
+    .city-opt{overflow-wrap:anywhere;min-height:44px;padding:5px 8px;cursor:pointer;display:flex;flex-direction:column;
       justify-content:center;border-top:1px solid var(--hair-soft)}
     .city-opt:first-child{border-top:none}
     .city-opt .n{font-family:var(--serif);font-size:14px;color:var(--ink-hi);line-height:1.2}
-    .city-opt .d{font-family:var(--caps);font-weight:600;font-size:11px;letter-spacing:.1em;
+    .city-opt .d{font-family:var(--caps);font-weight:600;font-size:12px;letter-spacing:.1em;
       color:var(--ink-mid);line-height:1.3}
     .city-opt:hover,.city-opt.active{background:var(--hair-soft)}
     /* CC BY 4.0 asks for the credit where the data is used: under the search. */
     .citycredit{flex:1 1 100%;display:flex;align-items:center;min-height:28px;
-      font-size:11px;letter-spacing:.04em}
+      font-size:12px;letter-spacing:.04em}
     .city-opt.active{outline:2px solid var(--sunlight);outline-offset:-2px}
-    #station-status{display:block;margin-top:5px;font-size:11px;letter-spacing:.1em;
+    #station-status{display:block;margin-top:5px;font-size:12px;letter-spacing:.1em;
       color:var(--sunlight)}
     #station-status:empty{display:none}
 
