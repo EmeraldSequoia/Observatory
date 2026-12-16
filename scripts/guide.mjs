@@ -15,6 +15,8 @@ for (const engine of [chromium, webkit]) {
       page.setDefaultTimeout(5000);
       await page.goto(url.href, { waitUntil: "networkidle" });
       const el = selector => page.locator(selector);
+      assert(await el("#guide-toggle").isHidden(), "the guide must not add a resting band");
+      await el("#observing-toggle").click();
       await el("#freeze").click();
       const before = await el("#when").textContent();
       const button = el("#screen-toggle");
@@ -50,6 +52,13 @@ for (const engine of [chromium, webkit]) {
         [...document.querySelectorAll("figcaption")].every(c => c.clientWidth >= c.scrollWidth)));
       await el("#guide-toggle").click();
       await el("#field-guide figure").first().waitFor({ state: "hidden" });
+      await el("#observing-toggle").click();
+      assert(await el("#guide-toggle").isHidden());
+      for (const name of ["Planets", "Constellations"]) {
+        await page.getByRole("tab", { name, exact: true }).click();
+        assert(await el("#guide-toggle").isVisible());
+        assert.equal(await button.isVisible(), supported);
+      }
       assert.deepEqual(errors, []);
       await page.close();
     }
