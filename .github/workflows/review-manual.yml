@@ -1,10 +1,14 @@
 name: Publish manual web review
 
-# DEC-054: GPT-6.1 Sol reviews the gate without an API key. The maintainer
-# prepares the evidence locally (scripts/review/manual_prepare.py), obtains
-# Sol's JSON reply through Codex, and dispatches it here. Branch protection
-# accepts the required "Web review" status only from GitHub Actions, so the
-# verdict must be published from inside a run with the workflow token.
+# DEC-054: the gate is reviewed without an API key. The maintainer prepares
+# the evidence locally (scripts/review/manual_prepare.py), obtains the assigned
+# reviewer's JSON reply through a session of their own, and dispatches it here.
+# Branch protection accepts the required "Web review" status only from GitHub
+# Actions, so the verdict must be published from inside a run with the
+# workflow token.
+# DEC-061: the PR's builder line assigns the reviewer (Claude Fable 5.2 for an
+# openai build, GPT-6.1 Sol for every other). `reviewer` states who wrote the
+# reply; the publisher refuses any reviewer but the assigned one.
 on:
   workflow_dispatch:
     inputs:
@@ -14,6 +18,10 @@ on:
         type: string
       sha:
         description: The PR head commit the review judged (40 hex characters; must still be the head)
+        required: true
+        type: string
+      reviewer:
+        description: Who wrote the reply (openai/gpt-6.1-sol or anthropic/claude-fable-5-2; must be the reviewer assigned to this PR)
         required: true
         type: string
       review:

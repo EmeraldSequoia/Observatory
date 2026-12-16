@@ -3,6 +3,7 @@ import io
 import json
 import re
 import struct
+from typing import NamedTuple
 import zipfile
 
 # Day 4's three states, then the two other views of the same instrument
@@ -33,23 +34,51 @@ BUILDER_FAMILIES = ('openai', 'anthropic', 'google', 'qwen', 'glm')
 # family. Nothing downstream compensates; the published comment names the
 # builder family so the skipped check is visible rather than silent.
 ROUTED_UNKNOWN = 'routed-unknown'
-# The manual reviewer (DEC-054): GPT-6.1 Sol, reached through the owner's Codex
-# session, with no API key. With REVIEW_PROVIDER set to MANUAL_PROVIDER the
-# reporter calls no model and publishes a pending status; the verdict arrives
-# later through review-manual.yml. The reviewer's family is what the
-# independence check compares the builder against, in the reporter, the
-# prepare helper and the publisher alike, so a PR built by an openai model
-# cannot be reviewed by Sol. MANUAL_MARK is how the reporter recognises a
-# manual verdict on a commit and leaves it standing.
+# Manual mode (DEC-054): with REVIEW_PROVIDER set to MANUAL_PROVIDER the reporter
+# calls no model and reads no key. It publishes a pending status, and the
+# verdict arrives later through review-manual.yml. MANUAL_MARK is part of every
+# manual verdict's status description, which is how the reporter recognises one
+# on a commit and leaves it standing.
 MANUAL_PROVIDER = 'manual'
-MANUAL_REVIEWER = ('openai', 'gpt-6.1-sol')
-MANUAL_REVIEWER_LABEL = 'gpt-6.1-sol (manual, via Codex)'
 MANUAL_MARK = '(manual)'
-MANUAL_DESCRIPTIONS = {
-    'pending': 'Awaiting GPT-6.1 Sol review; see the review comment.',
-    'success': 'GPT-6.1 Sol review passed (manual); see the review comment.',
-    'failure': 'GPT-6.1 Sol review found blocking findings (manual); see the review comment.',
-}
+
+
+class Reviewer(NamedTuple):
+    """A manual reviewer: a model the owner reaches through a session of their own, with no API key."""
+    family: str  # What the independence check compares the builder's family against.
+    model: str
+    name: str  # As a person reads it, in statuses and comments.
+    via: str  # The owner's session that reaches the model.
+
+    @property
+    def id(self):
+        """`family/model`: the one spelling used in the evidence, the reply and the dispatch input."""
+        return f'{self.family}/{self.model}'
+
+    @property
+    def label(self):
+        return f'{self.model} (manual, via {self.via})'
+
+    def description(self, state):
+        """The commit status description for `state`: pending, success or failure. At most 140 characters."""
+        return {'pending': f'Awaiting {self.name} review; see the review comment.',
+                'success': f'{self.name} review passed {MANUAL_MARK}; see the review comment.',
+                'failure': f'{self.name} review found blocking findings {MANUAL_MARK}; see the review comment.'}[state]
+
+
+# The two manual reviewers, and which one reviews which builder (DEC-061).
+# A reviewer may never share the builder's family, and the reviewer is derived
+# from the builder's declaration alone: nobody dispatching a verdict chooses it.
+# GPT-6.1 Sol reviews every build it is independent of, as it has since
+# DEC-054; Claude Fable 5.2 reviews the one family Sol cannot, openai. A
+# routed-unknown builder goes to Sol as before, with independence reported as
+# not established. Sol's descriptions are unchanged from DEC-054, so a verdict
+# already standing on a commit is still recognised.
+SOL = Reviewer('openai', 'gpt-6.1-sol', 'GPT-6.1 Sol', 'Codex')
+FABLE = Reviewer('anthropic', 'claude-fable-5-2', 'Claude Fable 5.2', 'Claude Code')
+MANUAL_REVIEWERS = (SOL, FABLE)
+MANUAL_ROUTES = {'openai': FABLE}  # Builder family -> reviewer; every other declaration goes to MANUAL_DEFAULT.
+MANUAL_DEFAULT = SOL
 # GitHub caps a workflow_dispatch payload at 65,535 characters; the review input
 # is bounded below that before it is parsed.
 MANUAL_REVIEW_LIMIT = 64_000
@@ -80,6 +109,40 @@ def string_schema(limit=1000):
     return {'type': 'string', 'minLength': 1, 'maxLength': limit}
 
 
+def builder_family(body):
+    """The builder family a PR body declares: an allowlisted constant, never raw PR text.
+
+    Exactly one Builder-Model-Family line, naming a real family (matched
+    case-insensitively, returned lower-case) or exactly ROUTED_UNKNOWN.
+    """
+    declarations = re.findall(r'^Builder-Model-Family:[ \t]*([^\r\n]*)\r?$', body, re.M | re.I)
+    require(len(declarations) == 1, 'PR body must contain exactly one Builder-Model-Family line.')
+    declared = declarations[0].strip()
+    if declared == ROUTED_UNKNOWN:
+        return declared
+    builder = declared.lower()
+    require(builder in BUILDER_FAMILIES,
+            f'Builder-Model-Family must be {", ".join(BUILDER_FAMILIES[:-1])} or {BUILDER_FAMILIES[-1]} '
+            f'(not a proxy provider), or exactly {ROUTED_UNKNOWN} when a gateway hides the builder model.')
+    return builder
+
+
+def manual_reviewer(body):
+    """(reviewer, builder family) for a PR body in manual mode (DEC-061).
+
+    The reporter, the prepare helper and the publisher all ask here, so they
+    cannot disagree about who reviews a PR. The route is looked up, and then
+    the independence it is meant to give is checked rather than assumed: a
+    route that would hand a builder to its own family is refused, so a wrong
+    edit to the table fails closed instead of approving same-family review.
+    """
+    builder = builder_family(body)
+    reviewer = MANUAL_ROUTES.get(builder, MANUAL_DEFAULT)
+    require(reviewer in MANUAL_REVIEWERS and builder != reviewer.family,
+            'Reviewer and builder must use different model families; no manual reviewer is assigned to this builder family.')
+    return reviewer, builder
+
+
 SCHEMA = object_schema({
     'complete': {'type': 'boolean'},
     'summary': string_schema(1500),
@@ -95,6 +158,14 @@ SCHEMA = object_schema({
         'reason': string_schema(700),
     })},
 })
+
+
+# What a manual reviewer returns: the same review, plus the two statements that
+# bind it (DEC-061). `reviewer` is the model's own account of what it is, as
+# Reviewer.id; `head` is the commit it read from the evidence. A model reached
+# through an API needs neither: the reporter itself chose the model and built
+# the request, in one run.
+MANUAL_SCHEMA = object_schema({'reviewer': string_schema(100), 'head': string_schema(40), **SCHEMA['properties']})
 
 
 def validate_schema(value, schema):
@@ -131,7 +202,13 @@ def strict_json(raw):
         raise Incomplete('Evidence or reviewer returned invalid JSON.') from error
 
 
-def validate_review(raw, sources):
+def validate_review(raw, sources, binding=None):
+    """The review in `raw`, validated; an Incomplete says why it cannot be published.
+
+    binding is None for a model's reply. For a manual reply it is (reviewer,
+    head): the reply must then follow MANUAL_SCHEMA, name that very reviewer
+    and that very head commit, before anything else in it is considered.
+    """
     # Some Messages providers fence JSON despite the prompt. Remove only one
     # whole-response wrapper; never search for a JSON substring or repair it.
     if type(raw) is str:
@@ -139,7 +216,12 @@ def validate_review(raw, sources):
         if fenced:
             raw = fenced[1]
     review = strict_json(raw)
-    validate_schema(review, SCHEMA)
+    validate_schema(review, SCHEMA if binding is None else MANUAL_SCHEMA)
+    if binding is not None:
+        reviewer, head = binding
+        require(review['reviewer'] == reviewer.id,
+                f'The reply does not name {reviewer.id}, the reviewer assigned to this PR, as its author.')
+        require(review['head'] == head, 'The reply was written for a different head commit than the one under review.')
     require(review['complete'], 'The model could not complete its review.')
     require({item['file'] for item in review['screenshots']} == set(IMAGES), 'Every screenshot needs exactly one judgement.')
     require(all(item['legibility'] != 'UNCERTAIN' for item in review['screenshots']), 'The model could not assess screenshot legibility.')
@@ -196,17 +278,10 @@ def provider_config(provider, model, body):
     else:
         require(re.match(prefixes[provider], model), 'REVIEW_MODEL does not match the configured provider family.')
         family = provider
-    declarations = re.findall(r'^Builder-Model-Family:[ \t]*([^\r\n]*)\r?$', body, re.M | re.I)
-    require(len(declarations) == 1, 'PR body must contain exactly one Builder-Model-Family line.')
-    declared = declarations[0].strip()
-    if declared == ROUTED_UNKNOWN:
-        # No family to compare against the reviewer's: independence is unknown, not established.
-        return declared
-    builder = declared.lower()
-    require(builder in BUILDER_FAMILIES,
-            f'Builder-Model-Family must be {", ".join(BUILDER_FAMILIES[:-1])} or {BUILDER_FAMILIES[-1]} '
-            f'(not a proxy provider), or exactly {ROUTED_UNKNOWN} when a gateway hides the builder model.')
-    require(builder != family, 'Reviewer and builder must use different model families.')
+    builder = builder_family(body)
+    # routed-unknown has no family to compare against the reviewer's: independence
+    # is unknown, not established.
+    require(builder == ROUTED_UNKNOWN or builder != family, 'Reviewer and builder must use different model families.')
     return builder
 
 

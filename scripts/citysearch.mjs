@@ -1,5 +1,5 @@
 // Drive the city search (DEC-060) in a real browser, on a New York device:
-//   1. the station is named by the nearest city once the bundled list is in;
+//   1. the station is named by the nearest city once the city file is in;
 //   2. opening the station puts the reader in the search; results are 44px
 //      targets; arrow keys and Enter pick one;
 //   3. a picked city brings its own clock — Tokyo's date and time, its zone
@@ -8,7 +8,11 @@
 //   4. a search with no match says so;
 //   5. with the network cut, search still answers and a tap picks a city;
 //   6. typed coordinates keep the device's clock and are named by the
-//      nearest city in miles and a direction (17 km N of Lubbock).
+//      nearest city in miles and a direction (17 km N of Lubbock);
+//   7. when the city file cannot be fetched, and
+//   8. when it arrives but fails its check (one index out of range), the
+//      station stays named by coordinates, search says the list is not
+//      loaded, typed coordinates still set the station, and nothing throws.
 // Screenshots each state at desktop (1440) and phone (390) sizes.
 //
 // usage: node scripts/citysearch.mjs [http://127.0.0.1:4173/] [outDir]
@@ -38,7 +42,7 @@ const settle = (page) => page.evaluate(async () => {
 const text = (page, sel) => page.locator(sel).evaluate((el) => el.textContent.trim());
 const COORDS = /^\d+\.\d°[NS] \d+\.\d°[EW]$/;
 
-async function open(browser, vp) {
+async function open(browser, vp, prepare = async () => {}) {
   const context = await browser.newContext({
     viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.mobile ? 2 : 1,
     isMobile: vp.mobile, hasTouch: vp.mobile,
@@ -58,10 +62,41 @@ async function open(browser, vp) {
       sessionStorage.setItem("seeded", "1");
     }
   });
+  await prepare(page);
   await page.goto(target.href, { waitUntil: "networkidle" });
   await page.locator("#rise").waitFor({ state: "visible" });
   await settle(page);
   return { context, page, errors };
+}
+
+const CITY_FILE = "**/cities/cities.json";
+/** With no usable city file the app carries on by coordinates (DEC-060). */
+async function withoutList(browser, vp, name, prepare, allowed) {
+  let asked = 0;
+  const { context, page, errors } = await open(browser, vp, async (p) => {
+    await p.route(CITY_FILE, async (route) => {
+      asked += 1;
+      await prepare(route);
+    });
+  });
+  assert.equal(asked, 1, `${name}: the city file is asked for exactly once`);
+  await settle(page);
+  assert.match(await text(page, "#station"), COORDS, `${name}: the station is named by its coordinates`);
+  await page.locator("#station").click();
+  await page.locator("#stationbar").waitFor({ state: "visible" });
+  await page.locator("#city-in").pressSequentially("tokyo", { delay: 10 });
+  await page.waitForFunction(() => document.getElementById("station-status").textContent.includes("city list not loaded"));
+  assert.equal(await text(page, "#station-status"), "city list not loaded — enter coordinates");
+  assert.equal(await page.locator("#city-list .city-opt").count(), 0, `${name}: no result is offered`);
+  assert.equal(await page.locator("#city-list").isHidden(), true);
+  await page.locator("#lat-in").fill("33.733");
+  await page.locator("#lon-in").fill("-101.86");
+  await page.locator("#set-station").click();
+  await page.locator("#stationbar").waitFor({ state: "hidden" });
+  assert.equal(await text(page, "#station"), "33.7°N 101.9°W", `${name}: typed coordinates still set the station`);
+  assert.equal(await text(page, "#timeline"), "7:37 pm");
+  assert.deepEqual(errors.filter((e) => !allowed.test(e)), [], errors.join("\n"));
+  await context.close();
 }
 
 const shot = async (page, file, full = false) => {
@@ -130,6 +165,12 @@ try {
     assert.match(await text(page, "#zone"), /^(GMT\+9|JST)$/);
     say("after reload: still Tokyo, on Tokyo's clock");
 
+    await page.locator("#station").click();
+    await page.locator("#set-station").click();
+    await page.locator("#stationbar").waitFor({ state: "hidden" });
+    assert.equal(await text(page, "#timeline"), "9:37 am", "unchanged city keeps its clock");
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("day4-observatory.station")).tz), "Asia/Tokyo");
+
     // 4. No match says so, in the status line, and shows no list.
     await page.locator("#station").click();
     await page.locator("#city-in").pressSequentially("qqqzzz", { delay: 10 });
@@ -161,6 +202,8 @@ try {
 
     // 6. Typed coordinates keep the device clock and are named by distance.
     await page.locator("#station").click();
+    const oldLat = await page.locator("#lat-in").inputValue();
+    const oldLon = await page.locator("#lon-in").inputValue();
     // 17 km due north of Lubbock: past the 16 km radius, so miles and a direction.
     await page.locator("#lat-in").fill("33.733");
     await page.locator("#lon-in").fill("-101.86");
@@ -176,8 +219,44 @@ try {
     await shot(page, `${vp.name}-typed.png`);
     say(`typed 33.733, -101.86 is "${typed}", back on the device clock`);
 
+    // Returning by coordinates must not revive the earlier city selection.
+    await page.locator("#station").click();
+    await page.locator("#lat-in").fill(oldLat);
+    await page.locator("#lon-in").fill(oldLon);
+    await page.locator("#set-station").click();
+    assert.equal(await text(page, "#timeline"), "7:37 pm", "typed return must keep device time");
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("day4-observatory.station")).tz), undefined);
+
     assert.deepEqual(errors, [], errors.join("\n"));
     await context.close();
+
+    // 7. The city file never arrives. The browser logs the failed request; nothing else may.
+    await withoutList(browser, vp, "refused", (route) => route.abort("failed"), /^console: Failed to load resource/);
+    say("city file refused: named by coordinates, search says so, coordinates still set the station");
+
+    await withoutList(browser, vp, "unsupported zone", async (route) => {
+      const response = await route.fetch();
+      const file = JSON.parse(await response.text());
+      const tokyo = file.zones.indexOf("Asia/Tokyo");
+      assert(tokyo >= 0);
+      file.zones[tokyo] = "Nowhere/X";
+      await route.fulfill({ response, body: JSON.stringify(file) });
+    }, /^$/);
+
+    // 8. The city file arrives with one area index out of range: the whole file is refused.
+    let tampered = false;
+    await withoutList(browser, vp, "tampered", async (route) => {
+      const response = await route.fetch();
+      const file = JSON.parse(await response.text());
+      const fields = file.cities[5].split("|");
+      assert.equal(fields.length, 5);
+      fields[2] = String(file.areas.length);
+      file.cities[5] = fields.join("|");
+      tampered = true;
+      await route.fulfill({ response, body: JSON.stringify(file) });
+    }, /^$/);
+    assert.equal(tampered, true, "the tampered file was the one served");
+    say("city file tampered with: refused whole, no partial list, no error");
   }
   console.log("citysearch: all checks passed");
 } finally {
