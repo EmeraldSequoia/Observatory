@@ -1,9 +1,10 @@
 /**
  * Cities: search by name, and a name for any spot (DEC-060).
  *
- * The list is bundled with the app (app/cities-data.ts, GeoNames via
- * Emerald, CC BY 4.0), so a search never touches the network. Pure: the index
- * is built from the data it is handed, so tests use a synthetic list.
+ * The list ships with the app as its own data file (GeoNames via Emerald,
+ * CC BY 4.0), which app/citydata.ts fetches once and checks; after that a
+ * search never touches the network. Pure: the index is built from the entries
+ * it is handed, so tests use a synthetic list.
  */
 
 import { compassAbbrev } from "./transcript";
@@ -18,12 +19,11 @@ export interface City {
   readonly tz: string;
 }
 
-export interface CityData {
-  readonly zones: readonly string[];
-  readonly countries: readonly string[];
-  readonly regions: readonly string[];
-  /** Tab-separated rows, newline-joined; see cities-data.ts. */
-  readonly rows: string;
+/** A city as the list carries it: the city, and how else it may be typed. */
+export interface CityEntry extends City {
+  /** GeoNames' plain-ASCII spelling, lower case ("lueliang" for Lüliang);
+   * empty when folding the name already gives it. */
+  readonly ascii: string;
 }
 
 /** "Fort Worth, Texas, US" — the full name, for results and spoken labels. */
@@ -83,26 +83,15 @@ export interface CityIndex {
   nearest(lat: number, lon: number): { readonly city: City; readonly km: number } | null;
 }
 
-/** Build the index once; the rows are parsed here and never again. */
-export function cityIndex(data: CityData): CityIndex {
+/** Build the index once, over entries given most populous first. */
+export function cityIndex(entries: readonly CityEntry[]): CityIndex {
   const cities: City[] = [];
   const keys: string[] = [];
   const regionKeys: string[] = [];
-  for (const line of data.rows.split("\n")) {
-    if (line === "") continue;
-    const [name = "", ascii = "", region = "0", country = "0", lat = "0", lon = "0", zone = "0"] =
-      line.split("\t");
-    const city: City = {
-      name,
-      region: data.regions[Number(region)] ?? "",
-      country: data.countries[Number(country)] ?? "",
-      lat: Number(lat) / 100,
-      lon: Number(lon) / 100,
-      tz: data.zones[Number(zone)] ?? "UTC",
-    };
+  for (const { ascii, ...city } of entries) {
     cities.push(city);
-    // Both spellings are searched: "Zürich" by its own and "zurich" by GeoNames' ASCII form.
-    keys.push(ascii === "" ? fold(name) : `${fold(name)}\n${ascii}`);
+    // Both spellings are searched: "Lüliang" by its own and "lueliang" by GeoNames' ASCII form.
+    keys.push(ascii === "" ? fold(city.name) : `${fold(city.name)}\n${ascii}`);
     regionKeys.push(`${fold(city.region)}\n${city.country.toLowerCase()}`);
   }
 
