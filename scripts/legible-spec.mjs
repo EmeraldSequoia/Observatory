@@ -35,6 +35,9 @@ const inspect = (page) => page.evaluate(() => {
   };
   const visible = (el) => {
     for (let p = el; p && p.nodeType === 1; p = p.parentElement) {
+      // Closed details can retain geometry for descendants outside the tab order.
+      if (p.parentElement?.matches("details:not([open])") &&
+          p !== p.parentElement.querySelector(":scope > summary")) return false;
       const s = getComputedStyle(p);
       if (s.display === "none" || s.visibility === "hidden" || s.visibility === "collapse") return false;
       const r = p.getBoundingClientRect();
@@ -74,11 +77,12 @@ const inspect = (page) => page.evaluate(() => {
     }
   }
 
-  const controls = [...document.querySelectorAll('button, input, a[href], [role="tab"], [role="button"]')];
+  const controls = [...document.querySelectorAll('button, input, summary, select, a[href], [role="tab"], [role="button"]')];
   const focus = [];
   for (const el of controls) {
     if (!visible(el)) continue;
-    const r = el.getBoundingClientRect();
+    const target = el.matches("input[type=checkbox]") ? el.closest("label") ?? el : el;
+    const r = target.getBoundingClientRect();
     // Judge a target only when it is wholly on screen: one cut by the viewport edge
     // would read as a sliver. Every control is wholly on screen in some scroll state,
     // and the top and bottom states between them cover the page.
@@ -90,7 +94,7 @@ const inspect = (page) => page.evaluate(() => {
     const bottom = Math.min(innerHeight - 1, Math.ceil((r.bottom + 24) / 2) * 2);
     for (let y = top; y <= bottom; y += 2) for (let x = left; x <= right; x += 2) {
       const hit = document.elementFromPoint(x, y);
-      if (hit && (hit === el || el.contains(hit))) {
+      if (hit && (hit === target || target.contains(hit))) {
         minX = Math.min(minX, x); maxX = Math.max(maxX, x);
         minY = Math.min(minY, y); maxY = Math.max(maxY, y);
       }
@@ -116,7 +120,7 @@ const inspectFocus = async (page, focus) => {
   const seen = new Set();
   // Tab also stops on controls outside this state's list (off screen, other views),
   // so budget for every tabbable control in the document, not just the listed ones.
-  const tabbable = await page.evaluate(() => [...document.querySelectorAll('button, input, a[href], [tabindex]')].filter((e) => e.tabIndex >= 0 && !e.disabled).length);
+  const tabbable = await page.evaluate(() => [...document.querySelectorAll('button, input, summary, select, a[href], [tabindex]')].filter((e) => e.tabIndex >= 0 && !e.disabled).length);
   for (let n = 0; n < tabbable + focus.length + 8; n++) {
     await page.keyboard.press("Tab");
     const result = await page.evaluate(() => {
@@ -174,6 +178,11 @@ try {
     for (const mode of MODES) {
       await goMode(page, mode);
       await sample(page, `${vp.name}/${mode}/base`);
+      const share = page.locator("#share summary");
+      await share.click();
+      assert(await page.locator("#share-area").isVisible());
+      await sample(page, `${vp.name}/${mode}/share-open`);
+      await share.click();
       if (mode === "Stargazer") {
         const tonight = page.locator("#tonight-toggle");
         await tonight.click();
