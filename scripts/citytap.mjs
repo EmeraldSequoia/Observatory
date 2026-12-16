@@ -75,6 +75,12 @@ for (const engine of ENGINES) {
       await page.locator("#city-opt-0").waitFor({ state: "attached" });
       assert.equal(await text(page, "#city-opt-0 .n"), "Tokyo");
 
+      if (vp.width === 820) {
+        await page.evaluate(() => new Promise(done =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+        const dial = await page.locator("#sky").boundingBox();
+        assert(dial && dial.width >= 320, "open station editor shrinks tablet dial below 320px");
+      }
       const sizes = await page.locator("#city-list .n, #city-list .d").evaluateAll(nodes =>
         nodes.map(node => parseFloat(getComputedStyle(node).fontSize)));
       assert(sizes.length >= 2 && sizes.every(size => size >= 12), "city names and details need at least 12px");

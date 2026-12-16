@@ -151,6 +151,8 @@ export async function capture(url, output) {
           await page.locator('#city-opt-0 .d').waitFor();
           await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
           await settle(page);
+          const dial = await page.locator('#sky').boundingBox();
+          assert(dial && dial.width >= 320, 'tablet dial must retain its 320px floor during city search');
           const result = await page.locator('#city-opt-0').boundingBox();
           assert(result && result.y >= 0 && result.y + result.height <= viewport.height,
             'first city result must be fully visible in the tablet frame');
