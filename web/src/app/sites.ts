@@ -9,6 +9,7 @@ export interface Site {
 export interface SiteBook {
   readonly sites: readonly Site[];
   readonly notice: string;
+  readonly available: boolean;
   save(name: string, station: Station): SiteBook;
   remove(site: Site): SiteBook;
 }
@@ -52,14 +53,17 @@ export function openSites(store: Pick<Storage, "getItem" | "setItem">, message =
   const update = (next: Site[], success: string): SiteBook => {
     try {
       if (store.getItem(KEY) !== raw) return openSites(store, "Sites changed in another tab. Try again.");
-      store.setItem(KEY, JSON.stringify(next));
+      const encoded = JSON.stringify(next);
+      if (!decode(encoded)) return openSites(store, "Invalid site. Check the station and try again.");
+      store.setItem(KEY, encoded);
+      if (store.getItem(KEY) !== encoded) return openSites(store, "Could not confirm changes on this device.");
       return openSites(store, success);
     } catch {
       return openSites(store, "Could not save changes on this device.");
     }
   };
   const book: SiteBook = {
-    sites, notice,
+    sites, notice, available: entries !== null,
     save(value, station) {
       if (!entries) return book;
       const name = nameOf(value);
