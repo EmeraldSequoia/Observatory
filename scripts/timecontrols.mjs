@@ -234,6 +234,8 @@ try {
     assert(fieldFacts.left >= 0 && fieldFacts.right <= vp.width, `${vp.name}: the field runs past the viewport`);
     assert.match(fieldFacts.min, /^1000-01-01T/, `${vp.name}: the field's earliest date`);
     // A tablet's locked viewport would take the row out of the dial; it keeps its floor.
+    // The stage observer fits the canvas on the next frame after layout.
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
     const dialOpen = (await page.locator("#sky").boundingBox()).width;
     if (vp.width > 720) {
       assert(dialOpen >= DIAL_FLOOR, `${vp.name}: the dial shrank to ${dialOpen}px with the entry open (floor ${DIAL_FLOOR})`);
