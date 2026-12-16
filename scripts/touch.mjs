@@ -105,7 +105,7 @@ const EXPECTED = [
   // The sun bay's sunrise and sunset, each its jump (DEC-057, amended 2026-12-04).
   "rise", "set", "moon-rise", "moon-set",
   "sun-peak", "moon-peak", "Back one year", "Forward one year", "midnight", "reverse", "play",
-  "observing-toggle", "Playback step",
+  "Observing tools", "Playback step",
   // SET TIME and the date-and-time field it opens (DEC-057).
   "time-toggle", "time-input",
   "tonight-toggle",

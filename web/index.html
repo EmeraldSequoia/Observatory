@@ -327,12 +327,12 @@
     /* SET TIME (DEC-057): the rail's third word, and the door to typing a date
        and time. It is a word that is always there, not a gesture: the entry
        it opens is absent until asked for, so the rail pays for it only then. */
-    #time-toggle{flex:0 0 auto;font-family:var(--caps);font-weight:700;font-size:11px;
+    :is(#time-toggle,#observing-toggle){flex:0 0 auto;font-family:var(--caps);font-weight:700;font-size:11px;
       letter-spacing:.22em;color:var(--ink-mid);background:transparent;
       border:0;border-left:1px solid var(--hair-soft);padding:9px 12px;cursor:pointer;
       white-space:nowrap}
-    #time-toggle:hover{color:var(--ink-hi)}
-    #time-toggle[aria-expanded="true"]{color:var(--sunlight)}
+    :is(#time-toggle,#observing-toggle):hover{color:var(--ink-hi)}
+    :is(#time-toggle,#observing-toggle)[aria-expanded="true"]{color:var(--sunlight)}
     /* Pressed and focused, the same for every control on the rail. A press
        lights the control in the gold leaf's own soft gold, at an alpha the
        contrast gate measures (PRESSED in ui/contrast.ts), and turns its word
@@ -341,13 +341,13 @@
        nothing on this page moves on its own). Listed by id so it outranks each
        word's own :hover and armed colours while the finger is down. */
     .cell button:active,.jump:active,
-    :is(#now,#freeze,#time-toggle):active{background:rgba(231,190,90,.16);
+    :is(#now,#freeze,#time-toggle,#observing-toggle):active{background:rgba(231,190,90,.16);
       color:var(--scripture)}
     .cell button:active,.jump:active{border-color:var(--gold-soft)}
     /* The page's gold ring (below) sits outside a control; the words fill
        their cells edge to edge, so their ring is drawn inside instead, where
        a neighbour cannot cover it. */
-    :is(#now,#freeze,#time-toggle):focus-visible{outline-offset:-3px}
+    :is(#now,#freeze,#time-toggle,#observing-toggle):focus-visible{outline-offset:-3px}
     /* The entry is the browser's own date-and-time field, so on a phone it is
        the system's picker. 16px type, because iOS Safari zooms the page on
        focusing any field set smaller; 44px tall, a thumb's target. */
@@ -615,6 +615,9 @@
          spare, so while it is open the dial keeps 320px and the page scrolls. */
       body:has(.timeentry:not([hidden])){overflow-y:auto;height:auto;min-height:100dvh}
       body:has(.timeentry:not([hidden])) .stage{min-height:344px;contain:size}
+  /* Expanded observing tools need the same tablet scroll space (DEC-062). */
+  body:has(.observing:not([hidden])){overflow-y:auto;height:auto;min-height:100dvh}
+  body:has(.observing:not([hidden])) .stage{min-height:344px;contain:size}
     }
 
     /* ————— the Constellations view: one chart, then the sky to choose from (REQ-015) —————
@@ -691,8 +694,8 @@
       .cell:nth-child(n+4){border-top:1px solid var(--hair-soft);min-height:45px}
       .cell span{min-width:0;font-size:11px;letter-spacing:.1em}
       .rail-acts{flex:1 1 100%;border-top:1px solid var(--hair-soft);min-height:45px}
-      #now,#freeze,#time-toggle{flex:1 1 0;padding:9px 4px}
-      #time-toggle{letter-spacing:.14em}
+      #now,#freeze,#time-toggle,#observing-toggle{flex:1 1 0;padding:9px 4px}
+      :is(#time-toggle,#observing-toggle){letter-spacing:.14em}
       .lrow .d{font-size:12px}
       /* Three tabs at 11px and .1em tracking measure 264px; a 320px phone
          has 288px for them, so the gap gives way before the letters do. */
@@ -800,7 +803,9 @@
     .view-tools button{margin:4px 0}
     .view-tools[hidden],.view-tools input[hidden]{display:none}
     .observing{border-top:1px solid var(--hair);color:var(--ink-hi);font-size:15px}
-    .observing summary{cursor:pointer;font:700 12px/44px var(--caps);letter-spacing:.12em;text-transform:uppercase}
+    @media screen and (min-width:721px){
+      .rail-acts :is(#now,#freeze,#time-toggle,#observing-toggle){padding-inline:5px;letter-spacing:.08em;min-width:46px}
+    }
     .observing p{margin:8px 0;font:16px/1.45 var(--serif)}
     .observing input{accent-color:var(--sunlight)}
     .bearings span{font:16px/1.35 var(--serif)}
@@ -912,6 +917,7 @@
           <button id="now" aria-label="Return to the present">NOW</button>
           <button id="freeze" aria-pressed="false" aria-label="Hold the clock where it is">HOLD</button>
           <button id="time-toggle" aria-expanded="false" aria-controls="time-entry">SET TIME</button>
+          <button id="observing-toggle" aria-label="Observing tools" aria-expanded="false" aria-controls="observing">TOOLS</button>
         </div>
         <!-- Typing a date and time (DEC-057): the browser's own field, so a
              phone shows its own picker. Absent until SET TIME is pressed. -->
@@ -923,13 +929,12 @@
         </div>
       </div>
       <p class="jumpnote" role="status" id="jump-feedback" hidden></p>
-        <details class="observing" id="observing">
-          <summary id="observing-toggle">Observing tools</summary>
+        <div class="observing" id="observing" hidden>
           <div class="bearings">
             <button id="sun-peak">Next solar noon</button><span id="sun-bearing"></span>
             <button id="moon-peak">Next Moon peak</button><span id="moon-bearing"></span>
           </div>
-          <p>Astronomical twilight · <span id="twilight"></span></p>
+          <p>Astronomical twilight on this date · <span id="twilight"></span></p>
           <p class="guide">Rise, peak and set buttons go to the next event. Hold an arrow to repeat.</p>
           <div class="playback">
             <button id="prev-year" aria-label="Back one year">‹ Year</button>
@@ -945,7 +950,7 @@
             <button id="reverse" aria-pressed="false">Reverse</button>
             <button id="play" aria-pressed="false">Play</button>
           </div>
-        </details>
+        </div>
         <section class="ledger tonight" aria-label="Constellations tonight">
         <div class="ledger-h">
           <button id="tonight-toggle" aria-expanded="false" aria-controls="tonight-all">TONIGHT</button>

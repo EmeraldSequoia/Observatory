@@ -63,9 +63,12 @@ export function drawMoonDisc(
   illuminatedFraction: number,
   waxing: boolean,
   dpr: number,
+  dialRotation = 0,
 ): void {
   ctx.save();
   ctx.translate(x, y);
+  // The orbit follows the dial, but the lit side stays in screen coordinates.
+  ctx.rotate(-dialRotation);
 
   // Dark disc + earthshine so a new moon is still visible.
   ctx.fillStyle = THEME.shadow;
@@ -106,6 +109,7 @@ export function drawMoon(
   R: number,
   dpr: number,
   moon: SceneMoon,
+  dialRotation = 0,
 ): void {
   const orbitR = R * moon.orbit;
   const discR = R * 0.075;
@@ -124,5 +128,5 @@ export function drawMoon(
   }
 
   const pos = pointOnCircle(hourToAngle(moon.hours), orbitR);
-  drawMoonDisc(ctx, pos.x, pos.y, discR, moon.illuminatedFraction, moon.waxing, dpr);
+  drawMoonDisc(ctx, pos.x, pos.y, discR, moon.illuminatedFraction, moon.waxing, dpr, dialRotation);
 }
