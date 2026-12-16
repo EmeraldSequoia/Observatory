@@ -600,7 +600,7 @@
        open its photo and words squeezed the shared dial to about 210px — a
        thumbnail, its numerals unreadable. The dial keeps 320px (DEC-053) and
        the page scrolls instead, as Constellations already does. */
-    @media (min-width:721px){
+    @media screen and (min-width:721px){
       /* Keep the dial and its centre reachable on short displays and
          when tools expand. The instrument can outgrow a single screen. */
       html[data-mode="day4"] body{overflow-y:auto;height:auto;min-height:100dvh}
@@ -789,7 +789,7 @@
       #firmament{position:absolute; height:100%}
 
       /* Chrome that cannot be operated on paper. */
-      .rail, .station-toggle, .modes, .focus-t, #now, #freeze, .tonight-toggle,
+      .rail, .station-toggle, #stationbar, #station-status, .modes, .focus-t, #now, #freeze, .tonight-toggle,
       .trouble{display:none}
       .plinth::before, .focus-context::before{display:none}
       /* The plinth's own scrim is the ground under the type; keep it. */

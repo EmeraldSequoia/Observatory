@@ -115,12 +115,17 @@ export async function verifyPrint(url, output) {
       await settle(page);
 
       // The facts the stylesheet is supposed to change, read from print media.
+      await page.locator('#station').click();
+      await page.locator('#city-in').fill('tokyo');
+      await page.locator('#city-opt-0').waitFor();
       await page.emulateMedia({ media: 'print' });
       await settle(page);
       const facts = await page.evaluate(() => {
         const cs = (sel) => getComputedStyle(document.querySelector(sel));
         const firmament = cs('#firmament');
         const sky = cs('#sky');
+        const dial = document.querySelector('#sky').getBoundingClientRect();
+        const stage = document.querySelector('#stage').getBoundingClientRect();
         const hidden = (sel) => {
           const node = document.querySelector(sel);
           if (node === null) return null;
@@ -132,6 +137,8 @@ export async function verifyPrint(url, output) {
           bodyOverflow: cs('body').overflow,
           firmamentPosition: firmament.position,
           skyWidth: sky.width,
+          dialFits: dial.height > 0 && dial.top >= stage.top && dial.bottom <= stage.bottom,
+          editorHidden: hidden('#stationbar'),
           railHidden: hidden('.rail'),
           modesHidden: hidden('.modes'),
           stationHidden: hidden('.station-toggle'),
@@ -176,6 +183,8 @@ export async function verifyPrint(url, output) {
   for (const sheet of report.sheets) {
     const { facts, pixels } = sheet;
     const where = `print check (${sheet.viewport})`;
+    assert.ok(facts.dialFits, `${where}: printed dial overlaps the readouts`);
+    assert.ok(facts.editorHidden, `${where}: station editor is visible on paper`);
     assert.equal(facts.printColorAdjust, 'exact', `${where}: backgrounds are not forced to print`);
     assert.equal(facts.bodyOverflow, 'visible', `${where}: the page is still viewport-locked`);
     assert.equal(facts.firmamentPosition, 'absolute', `${where}: the firmament is fixed and would repeat per sheet`);
