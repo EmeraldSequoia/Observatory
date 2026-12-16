@@ -197,6 +197,13 @@ export async function capture(url, output) {
           assert(chart && chart.y >= 0 && last && last.y + last.height <= viewport.height,
             'open orrery must fit the chart and all eight readings');
           // Keep checking the dialogs, then frame the two rows at rest (DEC-070).
+          const orbitTime = page.locator('#orbit-when');
+          const beforeStep = await orbitTime.textContent();
+          await page.locator('#orbit-forward').click();
+          assert.notEqual(await orbitTime.textContent(), beforeStep);
+          assert.equal(await page.locator('#orbit-notice').textContent(), await orbitTime.textContent());
+          await page.locator('#orbit-back').click();
+          assert.equal(await orbitTime.textContent(), beforeStep);
           await page.locator('#orbit-close').click();
           await page.locator('#observing-toggle').click();
           await page.locator('#observing').waitFor({ state: 'hidden' });

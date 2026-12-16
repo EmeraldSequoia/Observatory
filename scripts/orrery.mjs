@@ -12,6 +12,11 @@ for (const engine of [chromium, webkit]) {
       page.setDefaultTimeout(5000);
       await page.clock.setFixedTime(new Date("2026-06-21T12:00:00Z"));
       await page.addInitScript(() => {
+        const stroke = CanvasRenderingContext2D.prototype.stroke;
+        CanvasRenderingContext2D.prototype.stroke = function (...args) {
+          if (this.canvas.id === "orbit-chart") this.canvas.dataset.ring = this.strokeStyle;
+          return stroke.apply(this, args);
+        };
         const write = CanvasRenderingContext2D.prototype.fillText;
         CanvasRenderingContext2D.prototype.fillText = function (...args) {
           if (this.canvas.id === "orbit-chart") {
@@ -41,13 +46,25 @@ for (const engine of [chromium, webkit]) {
       const font = await el("#orbit-chart").evaluate(c => Number(c.dataset.numberPx) * c.clientWidth / c.width);
       assert(font >= 12, width + ": orbital digits too small at " + font + "px");
       if (engine === chromium) await dialog.screenshot({ path: "web/.shots/orbits-" + width + ".png" });
+      const contrast = await dialog.evaluate(d => {
+        const ring = d.querySelector("canvas").dataset.ring;
+        const luminance = rgb => rgb.map(n => n / 255).map(n => n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4)
+          .reduce((sum, n, i) => sum + n * [0.2126, 0.7152, 0.0722][i], 0);
+        return (luminance(ring.slice(1).match(/../g).map(hex => parseInt(hex, 16))) + 0.05)
+          / (luminance(getComputedStyle(d).backgroundColor.match(/\d+/g).map(Number)) + 0.05);
+      });
+      assert(contrast >= 3, "daylight ring contrast " + contrast);
       const start = await pixels();
       const time = await el("#orbit-when").textContent();
       await el("#orbit-forward").tap();
       assert.match(await el("#orbit-when").innerText(), /Jul 21/);
+      const status = el("#orbit-dialog [role=status]");
+      assert.equal(await status.count(), 1, "missing month announcement");
+      assert.equal(await status.textContent(), await el("#orbit-when").textContent());
       assert(start !== await pixels(), "calendar step left the diagram unchanged");
       await el("#orbit-back").press("Enter");
       assert.equal(await el("#orbit-when").textContent(), time);
+      assert.equal(await status.textContent(), time);
       assert(start === await pixels(), "round trip changed the diagram");
       await page.keyboard.press("Escape");
       await dialog.waitFor({ state: "hidden" });
