@@ -19,10 +19,42 @@ try {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.clock.setFixedTime(new Date("2026-06-21T12:00:00Z"));
     await page.addInitScript(() => localStorage.setItem("day4-observatory.station", JSON.stringify({ lat: 40, lon: 0 })));
+    // Track the screen direction of the Moon's terminator at a fixed instant.
+    await page.addInitScript(() => {
+      const proto = CanvasRenderingContext2D.prototype;
+      const arc = proto.arc;
+      proto.arc = function (...args) {
+        if (this.canvas.id === "sky" && this.globalAlpha === 0.85 && args[3] === -Math.PI / 2) {
+          const { a, b } = this.getTransform();
+          window.earthShadow = Math.atan2(b, a);
+        }
+        return arc.apply(this, args);
+      };
+      const moveTo = proto.moveTo;
+      proto.moveTo = function (x, y) {
+        if (this.canvas.id === "sky" && this.lineCap === "round" && x < 0 &&
+            Math.abs(y / x - 0.42 / 0.66) < 1e-8) {
+          window.crossUp = this.getTransform().d > 0;
+        }
+        return moveTo.call(this, x, y);
+      };
+      const ellipse = CanvasRenderingContext2D.prototype.ellipse;
+      CanvasRenderingContext2D.prototype.ellipse = function (...args) {
+        if (this.canvas.id === "sky" && args[5] === Math.PI / 2 && args[6] === -Math.PI / 2) {
+          const { a, b } = this.getTransform();
+          window.moonAngle = Math.atan2(b, a);
+        }
+        return ellipse.apply(this, args);
+      };
+    });
     await page.goto(url.href, { waitUntil: "networkidle" });
     const instant = () => page.locator("#when").innerText();
     await page.locator("#freeze").tap();
-    await page.locator("#observing-toggle").tap();
+    const tools = page.locator("#observing-toggle");
+    const setTime = await page.locator("#time-toggle").boundingBox();
+    assert.equal((await tools.boundingBox()).y, setTime.y, "tools must share the existing rail");
+    await tools.tap();
+    assert.equal(await tools.getAttribute("aria-expanded"), "true");
     if (width >= 721) {
       await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
       const dial = await page.locator("#sky").boundingBox();
@@ -54,6 +86,11 @@ try {
     assert.notEqual(await instant(), paused);
     await page.locator("#now").tap();
     assert.equal(await page.locator("#reverse").getAttribute("aria-pressed"), "false");
+    await page.locator("#play").tap();
+    await page.locator("#tab-day4").press("ArrowRight");
+    assert.equal(await page.locator("#play").getAttribute("aria-pressed"), "false", "keyboard tab switch left playback running");
+    await page.locator("#tab-constellations").press("ArrowLeft");
+    await page.locator("#now").tap();
     const arrow = page.getByRole("button", { name: "Forward one hour", exact: true });
     await arrow.hover();
     await page.mouse.down();
@@ -64,7 +101,17 @@ try {
     assert.equal(await instant(), released);
     assert.match(released, /2:00:00 pm/, "release added a step");
     await page.locator("#now").tap();
+    const shadow = await page.evaluate(() => window.earthShadow);
+    assert.equal(await page.evaluate(() => window.crossUp), true);
+    const noonAngle = await page.evaluate(() => window.moonAngle);
+    await page.evaluate(() => { window.moonAngle = window.earthShadow = window.crossUp = null; });
     await page.locator("#midnight").check();
+    await page.waitForFunction(() => typeof window.moonAngle === "number");
+    const midnightAngle = await page.evaluate(() => window.moonAngle);
+    assert(Math.cos(midnightAngle - noonAngle) > 0.99999, "midnight-up rotated the Moon phase");
+    assert.equal(await page.evaluate(() => window.crossUp), true, "midnight-up inverted the cross");
+    const otherShadow = await page.evaluate(() => window.earthShadow);
+    assert(Math.cos(otherShadow - shadow) < -0.99999, "night hemisphere did not follow the Sun");
     await page.locator("#observing").scrollIntoViewIfNeeded();
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.screenshot({ path: out + "/" + width + ".png", fullPage: true });

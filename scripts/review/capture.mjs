@@ -77,7 +77,7 @@ export async function capture(url, output) {
         if (state === 'month') {
           await page.getByRole('button', { name: 'Forward one month', exact: true }).click();
           await page.waitForFunction(() => document.querySelector('#when')?.textContent?.includes('Oct '));
-          await page.locator('#observing summary').click();
+          await page.locator('#observing-toggle').click();
           await page.locator('#midnight').check();
           await page.locator('#twilight').waitFor({ state: 'visible' });
         } else if (state === 'tonight') {
@@ -139,9 +139,9 @@ export async function capture(url, output) {
           window.scrollTo({ left: 0, top: Math.round(top), behavior: 'instant' });
         }, ledgerFrame);
         await settle(page);
-        // Frame the rotated dial and observing controls together (DEC-062).
+        // Keep the whole rotated dial in frame (DEC-062).
         if (state === 'month') {
-          await page.locator('#observing').evaluate((el) => el.scrollIntoView({ block: 'end' }));
+          await page.locator('#when').evaluate((el) => el.scrollIntoView({ block: 'start' }));
           await settle(page);
         }
         // The tablet has room for the dial and an open city search together.

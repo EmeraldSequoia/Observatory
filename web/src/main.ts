@@ -359,16 +359,17 @@ function paint(s: Scene): void {
   ctx.translate(W / 2, W / 2);
 
   drawGround(ctx, R, dpr, s.light);
-  if (midnight) ctx.rotate(Math.PI);
+  const dialRotation = midnight ? Math.PI : 0;
+  ctx.rotate(dialRotation);
   drawDial(ctx, R, dpr, s.band, midnight);
-  drawPassionHours(ctx, R, dpr, s.band);
-  if (midnight) ctx.rotate(-Math.PI);
+  drawPassionHours(ctx, R, dpr, s.band, dialRotation);
+  ctx.rotate(-dialRotation);
   drawWell(ctx, R);
   drawAxis(ctx, R, dpr, s.light);
-  drawEarth(ctx, R, dpr, s.earth);
-  if (midnight) ctx.rotate(Math.PI);
+  drawEarth(ctx, R, dpr, s.earth, dialRotation);
+  ctx.rotate(dialRotation);
   drawRete(ctx, R, dpr, s.rete);
-  drawMoon(ctx, R, dpr, s.moon);
+  drawMoon(ctx, R, dpr, s.moon, dialRotation);
   drawSun(ctx, R, dpr, s.sun);
   drawFiducial(ctx, R, dpr, s.marks);
 }
