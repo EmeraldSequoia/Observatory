@@ -7,7 +7,7 @@ assert(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostn
 for (const engine of [chromium, webkit]) {
   const browser = await engine.launch();
   try {
-    for (const [width, height] of [[390, 844], [820, 1180], [844, 390]]) {
+    for (const [width, height] of [[320, 700], [360, 780], [390, 844], [430, 932], [820, 1180], [844, 390]]) {
       const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true,
         timezoneId: "UTC", reducedMotion: "reduce" });
       const errors = [];
@@ -24,11 +24,18 @@ for (const engine of [chromium, webkit]) {
         document.documentElement.requestFullscreen && document.exitFullscreen));
       assert.equal(await button.isVisible(), supported);
       if (supported) {
+        const row = await el("#share summary").boundingBox();
+        assert(row.height >= 44 && row.width >= 44 && (await button.boundingBox()).height >= 44);
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         await button.click();
         await page.waitForFunction(() => !!document.fullscreenElement || document.getElementById("screen-notice").textContent);
         if (await page.evaluate(() => !!document.fullscreenElement)) {
+          await el("#observing-toggle").click();
+          assert(await button.isVisible(), "closing tools hid the fullscreen exit");
+          assert(await el("#share").isHidden());
           await page.getByRole("button", { name: "Exit fullscreen" }).click();
           await page.waitForFunction(() => !document.fullscreenElement);
+          await el("#observing-toggle").click();
           await page.getByRole("button", { name: "Enter fullscreen" }).waitFor();
           console.log(engine.name(), width, "native entry and exit");
         } else {
@@ -43,9 +50,16 @@ for (const engine of [chromium, webkit]) {
       } else console.log(engine.name(), width, "fullscreen unavailable, control hidden");
       assert.equal(await el("#when").textContent(), before);
       assert.equal(await el("#freeze").getAttribute("aria-pressed"), "true");
+      await el("#play").click();
+      if (supported) {
+        await button.click();
+        assert.equal(await el("#play").getAttribute("aria-pressed"), "true", "fullscreen stopped playback");
+      }
       await el("#guide-toggle").focus();
       await page.keyboard.press("Enter");
       await el("#field-guide figure").first().waitFor();
+      assert.equal(await el("#play").getAttribute("aria-pressed"), "true", "guide stopped playback");
+      await el("#play").click();
       assert.equal(await el("#field-guide figure svg").count(), 3);
       assert.equal(await el("#field-guide figure figcaption").count(), 3);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
