@@ -1,4 +1,8 @@
-"""Gather what GPT-6.1 Sol reviews, on the maintainer's machine, read-only (DEC-054).
+"""Gather what the assigned manual reviewer reviews, on the maintainer's machine, read-only (DEC-054).
+
+The reviewer is assigned by the PR's builder line (DEC-061): Claude Fable 5.2
+for an openai build, GPT-6.1 Sol for every other. The helper prints which, and
+writes it into the evidence, the instructions and meta.json.
 
 Usage, from a checkout of main:
 
@@ -17,8 +21,8 @@ aid: evidence.json stays the authority, and nothing reads the parts back.
 
 Refused: a closed PR or one from another repository, a head without a
 successful evidence run (the head moved, or the build failed), a body without
-exactly one accepted Builder-Model-Family line, a builder from the manual
-reviewer's own family, a PR the reporter would skip, and a non-empty folder.
+exactly one accepted Builder-Model-Family line, a PR the reporter would skip,
+and a non-empty folder.
 """
 import json
 import os
@@ -28,13 +32,12 @@ import subprocess
 import sys
 
 from api import GitHub
-from contract import (IMAGES, Incomplete, MANUAL_REVIEWER, provider_config, read_artifact, relevant, require,
-                      ROUTED_UNKNOWN)
+from contract import IMAGES, Incomplete, manual_reviewer, read_artifact, relevant, require, ROUTED_UNKNOWN
 from review import evidence_run, review_request, RUBRIC
 
 REPO = 'Chrisp671/Day-4-Observatory'
 # The reporter reads the rubric from its default-branch checkout; the helper
-# fetches the same branch's copy so a PR cannot hand Sol its own rubric.
+# fetches the same branch's copy so a PR cannot hand its reviewer its own rubric.
 DEFAULT_BRANCH = 'main'
 PARTS = 'parts'
 INDEX = 'INDEX.txt'
@@ -181,12 +184,12 @@ def prepare(github, number, outdir):
     pr = open_pr(github, number)
     sha = pr['head']['sha']
     body = pr.get('body') or ''
-    builder = provider_config(*MANUAL_REVIEWER, body)
+    reviewer, builder = manual_reviewer(body)
     changed = changed_files(github, pr)
     run = evidence_run(github, pr)
     images, manifest = read_artifact(github.artifact(run['id']))
     rubric = github.file(RUBRIC, DEFAULT_BRANCH)
-    instructions, evidence, sources = review_request(github, pr, changed, builder, manifest, rubric, 'manual')
+    instructions, evidence, sources = review_request(github, pr, changed, builder, manifest, rubric, 'manual', reviewer)
     # Every name is settled, and seen to resolve inside parts/, before anything is written.
     parts = evidence_parts(evidence, PART_CHARS)
     root = (folder / PARTS).resolve()
@@ -199,7 +202,8 @@ def prepare(github, number, outdir):
     run_url = f'https://github.com/{github.repo}/actions/runs/{run["id"]}/attempts/{run["run_attempt"]}'
     meta = {'pr': pr['number'], 'head': sha, 'base': pr['base']['sha'], 'builder_family': builder,
             'independence': 'not established' if builder == ROUTED_UNKNOWN else 'checked',
-            'reviewer': '/'.join(MANUAL_REVIEWER), 'evidence_run': run_url,
+            'reviewer': reviewer.id, 'reviewer_name': reviewer.name, 'reviewer_via': reviewer.via,
+            'evidence_run': run_url,
             'evidence_run_id': run['id'], 'evidence_run_attempt': run['run_attempt'],
             'source_files': sorted(sources), 'images': sorted(images),
             'parts': [name for name, _, _ in parts]}
@@ -224,8 +228,11 @@ if __name__ == '__main__':
         record = prepare(GitHub(REPO, token()), int(sys.argv[1]), sys.argv[2])
         print(f'PR #{record["pr"]} head {record["head"]}: review request written to {sys.argv[2]} '
               f'({len(record["source_files"])} source files, {len(record["images"])} images). '
-              f'Give instructions.txt, evidence.json and the images to GPT-6.1 Sol; publish the reply with:')
-        print(f'  gh -R {REPO} workflow run review-manual.yml -f pr={record["pr"]} -f sha={record["head"]} -F review=@reply.json')
+              f'Builder family {record["builder_family"]}: the assigned reviewer is {record["reviewer_name"]} '
+              f'({record["reviewer"]}). Give instructions.txt, evidence.json and the images to it through '
+              f'{record["reviewer_via"]}, and to no other model; publish the reply with:')
+        print(f'  gh -R {REPO} workflow run review-manual.yml -f pr={record["pr"]} -f sha={record["head"]} '
+              f'-f reviewer={record["reviewer"]} -F review=@reply.json')
         print(f'For a large review, evidence.json is also in {len(record["parts"])} readable parts: '
               f'start at {PARTS}/{INDEX} (scripts/review/README.md, "Large reviews").')
     except Incomplete as error:

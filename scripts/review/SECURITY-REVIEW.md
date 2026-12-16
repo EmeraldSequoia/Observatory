@@ -336,3 +336,121 @@ existing `parts/`) cannot be reached while the empty-folder refusal stands, so
 no test can tell it apart. `rafter secrets scripts/review` found nothing.
 `rafter run` refused because no RAFTER_API_KEY is configured; the remote
 SAST/SCA scan is deferred to the owner and this is not a claim of a clean one.
+
+## Addendum 2026-12-16: two-way manual review (DEC-061)
+
+Design walk, before code (Rafter secure design: auth, ingestion, threat model).
+
+What changes. In manual mode the PR's `Builder-Model-Family` line now assigns
+one of two reviewers instead of admitting or refusing one. `openai` goes to
+Claude Fable 5.2 through the owner's Claude Code session; every other accepted
+declaration goes to GPT-6.1 Sol as before. One new dispatch input
+(`reviewer`), two new reply fields (`reviewer`, `head`), one new evidence key
+(`reviewer`). No new dependency, secret, endpoint, permission, workflow or
+required check; the token grants, the default-branch condition, the checkout
+and the concurrency group of `review-manual.yml` are untouched.
+
+Data flow and boundaries. PR body (author-controlled) -> `builder_family`
+(allowlist; returns a constant or refuses) -> `manual_reviewer` (table lookup,
+then an independence check on the result) -> the reporter's pending status and
+comment, the helper's evidence and instructions, the publisher's acceptance.
+Maintainer -> reviewer model (the owner's session; outside the pipeline) ->
+`reply.json` -> `workflow_dispatch` inputs -> `manual_publish.py` on
+default-branch code. The boundaries are the PR body, the reply and the
+dispatch inputs; all three were already untrusted and stay so.
+
+Authorisation: who may decide the reviewer. Nobody at publish time. The
+alternative considered and rejected was a dispatch input that selects the
+reviewer: whoever can dispatch could then select the builder's own family,
+which is the one thing the gate exists to prevent. The reviewer is derived
+from the body by one function that all three callers use, and the function
+re-checks its own answer (`reviewer in MANUAL_REVIEWERS and builder !=
+reviewer.family`), so a mistaken edit to the route table fails closed.
+
+Ingestion: the three new fields. `inputs.reviewer` must be a `str` equal to
+one of two constants, refused before any GitHub read, then equal to the
+assigned reviewer's id. The reply's `reviewer` (at most 100 characters) and
+`head` (at most 40) are required by `MANUAL_SCHEMA`, compared for exact
+equality, and never rendered, logged or interpolated: the comment, the status
+and the refusal messages are built from contract constants. The workflow reads
+inputs from the event payload and interpolates none into a shell (a test
+asserts no `${{ inputs.` expression for the new input).
+
+STRIDE on the changed boundaries.
+- Spoofing. A reply can claim any author; so can a dispatcher. The claim is
+  compared, not verified. What the comparison buys is stated below under
+  residual risks. A look-alike status is harder than before: a standing
+  verdict must come from the Actions bot and carry a reviewer's exact
+  description, where the mark `(manual)` anywhere in the text used to do.
+- Tampering. A verdict from one reviewer no longer stands for a PR assigned
+  to the other, so editing the builder line after a review reopens the gate
+  rather than leaving a status that contradicts the body.
+- Repudiation. The comment names the reviewer id, the builder family that
+  assigned it, the dispatcher's login and both runs.
+- Information disclosure. Unchanged: fixed strings in logs, escaped review
+  text in the comment.
+- Denial of service. A wrong `reviewer` costs no API call. A reviewer that is
+  unavailable blocks only the builds routed to it (RSK-008 in a narrower
+  form).
+- Elevation. The dispatcher gains no power: one more thing they state can
+  only cause a refusal.
+
+Abuse twins. "The maintainer runs the assigned reviewer" -> "the folder goes
+to the wrong model, or a reply is published against another PR": the reply
+names its author and its head, so both are refused. "The builder declares its
+family" -> "an openai build declares `anthropic` to be reviewed by Sol, or an
+anthropic build declares `openai` to be reviewed by Fable": not preventable
+here, as before; see residual risks. "The reviewer states what it is" -> "PR
+text tells the reviewer to write the other reviewer's id": the reply is then
+refused, which is the safe direction; PR text that tells a wrong model to
+claim the assigned id only matters if the maintainer also ran the wrong model
+and said otherwise at dispatch.
+
+Residual risks, stated for the owner.
+1. Builder family is declared, not proven (unchanged since the first
+   pipeline). Because the declaration now selects the reviewer, a false one
+   selects the same-family reviewer. The amendment removes the pressure that
+   made a false declaration tempting (an openai build previously had no
+   reviewer at all) and adds none; it does not make the declaration true.
+2. Reviewer identity is declared, not proven. The three-way agreement catches
+   mistakes and makes a false record require two deliberate false statements;
+   it does not stop a maintainer who makes both. In a single-maintainer
+   repository that is the person who can already admin-merge (RSK-008).
+3. A window on a builder-line edit. When the line is edited after a verdict,
+   the old reviewer's success stays on the commit until the reporter's
+   callback for the new evidence run completes, a few seconds after `Gate and
+   capture` turns green; a merge in that window would ride the other
+   reviewer's verdict. Before this change that verdict stood indefinitely, so
+   the window is strictly smaller than what was accepted under DEC-054, and
+   the edit itself only matters under residual risk 1. Closing it would mean
+   acting on the `in_progress` callback; left out to keep this change small.
+4. `routed-unknown` still goes to Sol with independence not established.
+
+Rafter code review (after implementation), walked with the CWE Top 25
+(Python, cross-language) and LLM Top 10 questions against the diff.
+- CWE-20: the three new fields are type-checked and compared by equality to
+  constants (`manual_publish.py` `validated_inputs`, `contract.py`
+  `validate_review`); nothing is coerced or partially matched. Tests cover
+  another case, a suffix, a list, both ids at once, a name, and absence.
+- CWE-78/94: no new subprocess, `eval` or shell interpolation.
+- CWE-287/862: the status that satisfies the gate is still written only by
+  `manual_publish.py` after every check, and the reviewer check sits before
+  the evidence and reply are examined.
+- CWE-362: the publisher's existing freshness re-checks (head, base, body,
+  evidence run) cover the body the reviewer was derived from, since a body
+  edit between the two reads is refused.
+- LLM01/LLM05: reviewer output reaches no sink beyond `render`, which is
+  unchanged and escapes it; the two new fields reach none.
+- LLM09: the comment states the limit of the identity check in words.
+
+No blocking finding. Validation: 84 Python tests pass (71 before this
+change); `TwoWayReviewTests` holds the new ones. Eighteen defects were
+reintroduced one at a time (the route sent back to Sol, the route removed,
+the default switched, the independence re-check removed, a reviewer outside
+the table accepted, the reply's author or head unchecked, the model schema
+used for a manual reply, the dispatcher's statement unchecked or unvalidated,
+no binding passed to the validator, Sol's wording written for a Fable verdict,
+any reviewer's verdict kept, a marked look-alike accepted, the pending status
+always naming Sol, the evidence or the instructions silent about the
+reviewer, the workflow input made optional); each fails a named test.
+`rafter secrets scripts/review` and `rafter secrets .github` found nothing.
