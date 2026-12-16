@@ -219,6 +219,7 @@ const shell = bind(document, {
   },
   onStation: (next: Station) => {
     moveStation(next);
+    shell.showStation(station);
     shell.stationStatus("");
     tick();
   },

@@ -196,6 +196,8 @@ try {
 
     // 6. Typed coordinates keep the device clock and are named by distance.
     await page.locator("#station").click();
+    const oldLat = await page.locator("#lat-in").inputValue();
+    const oldLon = await page.locator("#lon-in").inputValue();
     // 17 km due north of Lubbock: past the 16 km radius, so miles and a direction.
     await page.locator("#lat-in").fill("33.733");
     await page.locator("#lon-in").fill("-101.86");
@@ -210,6 +212,14 @@ try {
     assert.doesNotMatch(await text(page, "#zone-note"), /readouts on/);
     await shot(page, `${vp.name}-typed.png`);
     say(`typed 33.733, -101.86 is "${typed}", back on the device clock`);
+
+    // Returning by coordinates must not revive the earlier city selection.
+    await page.locator("#station").click();
+    await page.locator("#lat-in").fill(oldLat);
+    await page.locator("#lon-in").fill(oldLon);
+    await page.locator("#set-station").click();
+    assert.equal(await text(page, "#timeline"), "7:37 pm", "typed return must keep device time");
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("day4-observatory.station")).tz), undefined);
 
     assert.deepEqual(errors, [], errors.join("\n"));
     await context.close();
