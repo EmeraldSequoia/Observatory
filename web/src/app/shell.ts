@@ -97,6 +97,7 @@ export const IDS = {
   freeze: "freeze",
   screenToggle: "screen-toggle",
   screenNotice: "screen-notice",
+  guideToggle: "guide-toggle",
   sharePanel: "share",
   shareArea: "share-area",
   shareCopy: "share-copy",
@@ -941,6 +942,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   }
   // Capture before another control changes the clock, station or view.
   doc.addEventListener("click", (e) => {
+    if (e.target === els.screenToggle || e.target === els.guideToggle) return;
     if (e.target !== els.play && e.target !== els.reverse) motion.stop();
   }, true);
   doc.addEventListener("input", motion.stop, true);
