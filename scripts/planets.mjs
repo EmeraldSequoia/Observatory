@@ -190,6 +190,25 @@ try {
       await img.waitFor({ state: "visible" });
       await page.waitForFunction((el) => el.complete && el.naturalWidth > 0, await img.elementHandle());
       await settle(page);
+      if (name === "Venus") {
+        // Sample the rendered frame, including CSS, where the NASA panel
+        // divider would run through the black sky to the right of Venus.
+        const frame = (await img.screenshot()).toString("base64");
+        const edge = await page.evaluate(async data => {
+          const image = new Image();
+          image.src = "data:image/png;base64," + data;
+          await image.decode();
+          const c = document.createElement("canvas");
+          c.width = image.width;
+          c.height = image.height;
+          const ctx = c.getContext("2d");
+          ctx.drawImage(image, 0, 0);
+          const row = ctx.getImageData(0, Math.floor(c.height / 2), c.width, 1).data;
+          return { centre: row[4 * Math.floor(c.width / 2)],
+            right: Math.max(...Array.from(row).filter((_, i) => i % 4 === 0 && i > 4 * c.width * 0.76)) };
+        }, frame);
+        assert(edge.centre > 100 && edge.right < 20, "Venus should show the planet without the source panel divider");
+      }
       const ph = await photo(page, name);
       assert(ph.visible && ph.loaded, `${name}: the photo is visible and decoded`);
       // Deploy-relative, so it resolves under any mount (GitHub Pages serves the

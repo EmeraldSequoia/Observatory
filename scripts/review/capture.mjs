@@ -106,7 +106,7 @@ export async function capture(url, output) {
           // Choose the second planet row so the chosen state is in the picture.
           const row = page.locator('#planets-list button[data-planet]').nth(1);
           const planet = await row.getAttribute('data-planet');
-          assert(planet, 'Planets view has no second planet row');
+          assert.equal(planet, 'Venus', 'Capture the Venus reference frame for WI-033');
           await row.click();
           assert.equal(await page.evaluate(() => localStorage.getItem('day4.lit')), planet);
           await page.waitForFunction(() => document.querySelector('#planets-list button[aria-pressed="true"] + *:not([hidden])') !== null);
@@ -151,6 +151,8 @@ export async function capture(url, output) {
         await settle(page);
         // Frame the Moon gauges in the open observing controls (DEC-067).
         if (state === 'month') {
+          assert(await page.locator('#gauge-body').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 16),
+            'gauge picker must keep its 16px focus size');
           await page.locator('#gauges').evaluate((el) => el.scrollIntoView({ block: 'center' }));
           await settle(page);
         }
@@ -195,6 +197,13 @@ export async function capture(url, output) {
           assert(chart && chart.y >= 0 && last && last.y + last.height <= viewport.height,
             'open orrery must fit the chart and all eight readings');
           // Keep checking the dialogs, then frame the two rows at rest (DEC-070).
+          const orbitTime = page.locator('#orbit-when');
+          const beforeStep = await orbitTime.textContent();
+          await page.locator('#orbit-forward').click();
+          assert.notEqual(await orbitTime.textContent(), beforeStep);
+          assert.equal(await page.locator('#orbit-notice').textContent(), await orbitTime.textContent());
+          await page.locator('#orbit-back').click();
+          assert.equal(await orbitTime.textContent(), beforeStep);
           await page.locator('#orbit-close').click();
           await page.locator('#observing-toggle').click();
           await page.locator('#observing').waitFor({ state: 'hidden' });
@@ -207,6 +216,14 @@ export async function capture(url, output) {
             'tablet evidence must show the complete clock actions');
         }
         if (ledgerFrame) {
+          // At the fixed September instant the season date fits as a unit.
+          const season = page.locator('.lrow .part:visible').filter({ hasText: 'season from Dec 22' }).first();
+          const lines = await season.evaluate(el => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return new Set(Array.from(range.getClientRects(), r => Math.round(r.top))).size;
+          });
+          assert.equal(lines, 1, 'Jupiter season date must wrap with its separator');
           // A picture cannot fail by itself: the rows must really be in the frame.
           const rows = await page.locator('#tonight-all .lrow').evaluateAll((nodes) => nodes.filter((node) => {
             const box = node.getBoundingClientRect();

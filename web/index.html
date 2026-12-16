@@ -398,6 +398,9 @@
        ragged-left so the times stay on the ledger's right edge. */
     .lrow .d{font-size:clamp(12px,1.5vh,12.5px);color:var(--ink-hi);
       font-variant-numeric:tabular-nums;min-width:0;text-align:right}
+    /* Prefer breaks at separators, allowing prose to wrap only if the
+       whole part is wider than the available column. */
+    .lrow .part.prose{display:inline-block;max-width:100%}
     .lrow.is-up .n{color:var(--scripture)}
     .lrow[data-planet]:not([data-planet=""]){cursor:pointer}
     .lrow.chosen .n{color:var(--sunlight)!important}
@@ -580,6 +583,11 @@
     .pband{display:block;height:3px}
     .pimg{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;
       background:#000}
+    /* WI-033: the 1024×1000 Venus panel includes a white separator at
+       x=1000. With contain in 16:9 it begins at 77.45% of the frame. */
+    #planet-detail-venus .pphoto{background:#000}
+    #planet-detail-venus .pimg{clip-path:inset(0 23% 0 0)}
+    #planet-detail-venus .pcap{background:var(--print-0)}
     .pcap{padding:7px 9px 8px;font-family:var(--serif);font-size:12.5px;line-height:1.45;
       color:var(--ink-mid);text-wrap:pretty}
     .pnotice{display:block;font-style:italic;font-weight:600;color:var(--scripture)}
@@ -838,7 +846,8 @@
     .gauges svg .needle{stroke:var(--sunlight);stroke-width:3;stroke-linecap:round}
     .gauges svg .pivot{fill:var(--sunlight);stroke:none}
     .gauges p{text-align:center}
-    .gauges select{margin:auto}
+    .observing .gauges label{justify-content:center}
+    .observing .gauges select{font-size:16px}
     .field-guide figure{display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:center;
       margin:0;padding:12px 0;border-top:1px solid var(--hair);font:16px/1.45 var(--serif)}
     .field-guide svg{width:100%;fill:none;stroke:var(--sunlight);stroke-width:1.5;stroke-linecap:round}
@@ -1159,7 +1168,7 @@
             <text x="48" y="14">N</text><text x="87" y="53">E</text>
             <text x="48" y="93">S</text><text x="8" y="53">W</text>
           </svg>
-          <figcaption><strong>Point in the right direction</strong>Azimuth is the direction you face, measured clockwise from north. East is 90° on this compass. The star chart puts east on the left because you look up at the sky. Altitude starts at the horizon and reaches 90° overhead. Check Planets for a bearing or Constellations for a star pattern.</figcaption>
+          <figcaption><strong>Point in the right direction</strong>Azimuth is the direction you face, measured clockwise from north. East is 90° on this compass. The star chart puts east on the left because you look up at the sky. Altitude starts at the horizon and reaches 90° overhead. In Stargazer, open TOOLS and choose Altitude and azimuth. A needle below the horizon means the object is out of sight. Use Planets for a bearing or Constellations for a star pattern.</figcaption>
         </figure>
         <p>In Stargazer, tap the station name to search for a city or save a site. Selecting a city also changes the clock to local time there.</p>
       </details>
@@ -1175,6 +1184,7 @@
       <button id="orbit-forward" aria-label="+1 mo, next month">+1 mo</button>
     </div>
     <p class="guide">Step the observatory clock and compare Mercury with Neptune. Longitude starts at the right. One AU is the mean Earth–Sun distance.</p>
+    <span id="orbit-notice" class="sr-only" role="status"></span>
     <ol id="orbit-list"></ol>
   </dialog>
   <dialog id="earth-dialog" class="observing explorer" aria-labelledby="earth-title">

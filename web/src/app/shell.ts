@@ -64,6 +64,7 @@ export const IDS = {
   orbitChart: "orbit-chart",
   orbitList: "orbit-list",
   orbitWhen: "orbit-when",
+  orbitNotice: "orbit-notice",
   orbitBack: "orbit-back",
   orbitForward: "orbit-forward",
   earthOpen: "earth-open",
@@ -667,13 +668,19 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   /* ————— paint ————— */
   const orrery = els.orbitDialog as HTMLDialogElement | undefined;
   els.orbitOpen?.addEventListener("click", () => {
+    setText("orbitNotice", "");
     orrery?.showModal();
     handlers.onOrbits(true);
   });
   els.orbitClose?.addEventListener("click", () => orrery?.close());
   orrery?.addEventListener("close", () => handlers.onOrbits(false));
-  els.orbitBack?.addEventListener("click", () => handlers.onStep("month", -1));
-  els.orbitForward?.addEventListener("click", () => handlers.onStep("month", 1));
+  // Only announce deliberate steps. The visible clock can change every second.
+  const stepOrbit = (dir: 1 | -1): void => {
+    const moved = handlers.onStep("month", dir);
+    setText("orbitNotice", moved ? els.orbitWhen?.textContent ?? "" : "Date outside the supported years.");
+  };
+  els.orbitBack?.addEventListener("click", () => stepOrbit(-1));
+  els.orbitForward?.addEventListener("click", () => stepOrbit(1));
   const paintOrbits = (scene: Scene): void => {
     if (!orrery?.open || !els.orbitList) return;
     const ctx = asCanvas(els.orbitChart)?.getContext("2d");
@@ -1023,10 +1030,14 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   }
   // Capture before another control changes the clock, station or view.
   doc.addEventListener("click", (e) => {
-    if (e.target === els.screenToggle || e.target === els.guideToggle) return;
+    // Reading a different bearing leaves the running clock alone.
+    if (e.target === els.screenToggle || e.target === els.guideToggle ||
+        (els.gauges && e.composedPath().includes(els.gauges))) return;
     if (e.target !== els.play && e.target !== els.reverse) motion.stop();
   }, true);
-  doc.addEventListener("input", motion.stop, true);
+  doc.addEventListener("input", (e) => {
+    if (e.target !== els.gaugeBody) motion.stop();
+  }, true);
   dial?.addEventListener("pointerdown", motion.stop);
   els.observingToggle?.addEventListener("click", () => {
     if (!els.observing) return;

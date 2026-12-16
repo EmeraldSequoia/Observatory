@@ -91,8 +91,8 @@ const ringTimes = (page, name) => page.evaluate((name) => {
     const h = (Number(m[1]) % 12) + (m[3] === "pm" ? 12 : 0);
     return h + Number(m[2]) / 60;
   };
-  const rise = parse(d.querySelector(".ptimes span:nth-child(1) b").textContent);
-  const set = parse(d.querySelector(".ptimes span:nth-child(3) b").textContent);
+  const rise = parse(d.querySelector(".ptimes button[data-jump=rise] b").textContent);
+  const set = parse(d.querySelector(".ptimes button[data-jump=set] b").textContent);
   return rise === null || set === null ? null : { rise, set };
 }, name);
 /** A point on the dial, in CSS px, at `hours` on the circle of radius `fraction`·R. */

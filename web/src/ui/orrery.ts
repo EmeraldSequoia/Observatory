@@ -5,7 +5,7 @@ export function drawOrrery(ctx: CanvasRenderingContext2D, dots: readonly SceneOr
   ctx.save();
   ctx.scale(2, 2);
   ctx.clearRect(0, 0, 400, 400);
-  ctx.strokeStyle = THEME.inkLow;
+  ctx.strokeStyle = THEME.inkMid;
   for (const dot of dots) {
     ctx.beginPath();
     ctx.arc(200, 200, dot.radius, 0, 2 * Math.PI);
