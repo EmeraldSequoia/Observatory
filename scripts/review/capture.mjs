@@ -191,6 +191,14 @@ export async function capture(url, output) {
           await settle(page);
         }
         if (ledgerFrame) {
+          // At the fixed September instant the season date fits as a unit.
+          const season = page.locator('.lrow .part:visible').filter({ hasText: 'season from Dec 22' }).first();
+          const lines = await season.evaluate(el => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return new Set(Array.from(range.getClientRects(), r => Math.round(r.top))).size;
+          });
+          assert.equal(lines, 1, 'Jupiter season date must wrap with its separator');
           // A picture cannot fail by itself: the rows must really be in the frame.
           const rows = await page.locator('#tonight-all .lrow').evaluateAll((nodes) => nodes.filter((node) => {
             const box = node.getBoundingClientRect();

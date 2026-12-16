@@ -398,6 +398,9 @@
        ragged-left so the times stay on the ledger's right edge. */
     .lrow .d{font-size:clamp(12px,1.5vh,12.5px);color:var(--ink-hi);
       font-variant-numeric:tabular-nums;min-width:0;text-align:right}
+    /* Prefer breaks at separators, allowing prose to wrap only if the
+       whole part is wider than the available column. */
+    .lrow .part.prose{display:inline-block;max-width:100%}
     .lrow.is-up .n{color:var(--scripture)}
     .lrow[data-planet]:not([data-planet=""]){cursor:pointer}
     .lrow.chosen .n{color:var(--sunlight)!important}
