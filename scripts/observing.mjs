@@ -1,4 +1,4 @@
-// DEC-060 — run against the local production preview, including a physical pointer hold.
+// DEC-062 — run against the local production preview, including a physical pointer hold.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";

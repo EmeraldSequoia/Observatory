@@ -139,7 +139,7 @@ export async function capture(url, output) {
           window.scrollTo({ left: 0, top: Math.round(top), behavior: 'instant' });
         }, ledgerFrame);
         await settle(page);
-        // Frame the rotated dial and observing controls together (DEC-060).
+        // Frame the rotated dial and observing controls together (DEC-062).
         if (state === 'month') {
           await page.locator('#observing').evaluate((el) => el.scrollIntoView({ block: 'end' }));
           await settle(page);

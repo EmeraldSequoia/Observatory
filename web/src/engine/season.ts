@@ -18,6 +18,7 @@
  */
 import { Body, Observer, SearchRiseSet } from "astronomy-engine";
 import { PLANETS } from "./planets";
+import { civil, civilInstant } from "./civil";
 
 export interface Season {
   /** Local midnight of the first day within the horizon that qualifies, or null if none. */
@@ -44,10 +45,10 @@ const NO_SEASON: Season = { fromUnixMillis: null, nowInSeason: false };
 
 /** Does calendar day (y, m, d) — local — qualify for this body? */
 function qualifies(body: Body, observer: Observer, y: number, m: number, d: number): boolean {
-  const midnight = new Date(y, m, d, 0, 0, 0, 0);
-  const nextMidnight = new Date(y, m, d + 1, 0, 0, 0, 0).getTime();
-  const noon = new Date(y, m, d, 12, 0, 0, 0).getTime();
-  const cutoff = new Date(y, m, d, SEASON_HOUR_LOCAL, 0, 0, 0).getTime();
+  const midnight = new Date(civilInstant(y, m, d));
+  const nextMidnight = civilInstant(y, m, d + 1);
+  const noon = civilInstant(y, m, d, 12);
+  const cutoff = civilInstant(y, m, d, SEASON_HOUR_LOCAL);
 
   const rise = SearchRiseSet(body, observer, +1, midnight, 2);
   if (rise === null) return false;
@@ -75,17 +76,18 @@ export function planetSeason(
   const body = bodyFor(name);
   if (body === null) return NO_SEASON;
   const observer = new Observer(latitudeDeg, longitudeDeg, 0);
-  const asked = new Date(unixMillis);
-  const y = asked.getFullYear();
-  const m = asked.getMonth();
-  const d = asked.getDate();
+  const asked = civil(unixMillis);
+  const y = asked.year;
+  const m = asked.month;
+  const d = asked.day;
 
   for (let i = 0; i <= horizonDays; i++) {
     // Building each day through the Date constructor lets DST shifts fall
     // where the local calendar puts them rather than at a fixed 24 h stride.
-    const day = new Date(y, m, d + i, 0, 0, 0, 0);
-    if (qualifies(body, observer, day.getFullYear(), day.getMonth(), day.getDate())) {
-      return { fromUnixMillis: day.getTime(), nowInSeason: i === 0 };
+    const dayStart = civilInstant(y, m, d + i);
+    const day = civil(dayStart);
+    if (qualifies(body, observer, day.year, day.month, day.day)) {
+      return { fromUnixMillis: dayStart, nowInSeason: i === 0 };
     }
   }
   return { fromUnixMillis: null, nowInSeason: false };

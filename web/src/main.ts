@@ -13,6 +13,8 @@ import { midnightUp } from "./app/playback";
 import { scene, type Scene } from "./app/scene";
 import { bind, type Shell, type Stage } from "./app/shell";
 import { loadStation, saveStation, type Station } from "./app/location";
+import { cityIndex, cityLabel, placeName, type City, type CityIndex } from "./app/cities";
+import { useZone, zoneShortName } from "./engine/civil";
 import { loadMode, saveMode, type Mode } from "./app/mode";
 import { hintSeen, markHintSeen } from "./app/hint";
 import { chartLoader, type Chart } from "./app/charts";
@@ -40,6 +42,30 @@ import { drawSun } from "./ui/sun";
 
 /* ————— what the viewer can change ————— */
 let station: Station = loadStation();
+// Every local reading is on the station's clock: a picked city's, or the device's (DEC-060).
+useZone(station.tz);
+
+/* ————— the city list (DEC-060) —————
+   Bundled with the app as its own chunk and loaded once at boot, after the
+   first paint, so a search never touches the network and never waits. Until
+   it is in, the station is named by its coordinates. */
+let cities: CityIndex | null = null;
+/** The last search's cities, which a pick refers to by index. */
+let cityResults: readonly City[] = [];
+/** What the station is called: a picked city's own name, or the nearest city's. */
+let stationName: string | undefined;
+function nameStation(): void {
+  stationName = station.city !== undefined
+    ? station.city.split(",")[0]?.trim()
+    : cities === null ? undefined : placeName(cities, station.lat, station.lon).text;
+}
+/** A new station: remembered, its clock in use, its name worked out. */
+function moveStation(next: Station): void {
+  station = next;
+  saveStation(station);
+  useZone(station.tz);
+  nameStation();
+}
 /** Time-travel offset: displayed time = real now + offset. 0 = live. */
 let offsetMillis = 0;
 let midnight = false;
@@ -206,8 +232,26 @@ const shell = bind(document, {
     shell.showTrouble(0);
   },
   onStation: (next: Station) => {
-    station = next;
-    saveStation(station);
+    moveStation(next);
+    shell.stationStatus("");
+    tick();
+  },
+  searchCities: (query: string) => {
+    if (cities === null) return null;
+    cityResults = cities.search(query, 6);
+    const now = Date.now();
+    return cityResults.map((c, id) => ({
+      id,
+      name: c.name,
+      detail: `${[c.region, c.country].filter((p) => p !== "").join(", ")} · ${zoneShortName(now, c.tz)}`,
+    }));
+  },
+  onCity: (id: number) => {
+    const c = cityResults[id];
+    if (c === undefined) return;
+    // A picked city brings its own clock: the readouts move to its zone.
+    moveStation({ lat: c.lat, lon: c.lon, tz: c.tz, city: cityLabel(c) });
+    shell.showStation(station);
     shell.stationStatus("");
     tick();
   },
@@ -219,8 +263,8 @@ const shell = bind(document, {
     shell.stationStatus("locating…");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        station = { lat: pos.coords.latitude, lon: pos.coords.longitude };
-        saveStation(station);
+        // A located spot keeps the device's clock: it is where the device is.
+        moveStation({ lat: pos.coords.latitude, lon: pos.coords.longitude });
         shell.showStation(station);
         shell.stationStatus("");
         tick();
@@ -349,6 +393,7 @@ function currentScene(): Scene {
     displayedUnixMillis: clock.displayedUnixMillis,
     nowUnixMillis: clock.nowUnixMillis,
     station,
+    ...(stationName === undefined ? {} : { stationName }),
     lit,
     chart,
   });
@@ -369,7 +414,21 @@ function tick(): void {
 /* ————— boot ————— */
 shell.showStation(station);
 shell.showHint(!hinted);
+nameStation();
 tick();
+void import("./app/cities-data").then((data) => {
+  cities = cityIndex({
+    zones: data.CITY_ZONES,
+    countries: data.CITY_COUNTRIES,
+    regions: data.CITY_REGIONS,
+    rows: data.CITY_ROWS,
+  });
+  nameStation();
+  tick();
+}, () => {
+  // The chunk did not arrive (the app was opened, then the network went).
+  // Coordinates still name the station and still set it; nothing is broken.
+});
 // The heavens move slowly; for those who ask for reduced motion, the
 // instrument follows them once a minute instead of every second.
 const cadence = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 60000 : 1000;

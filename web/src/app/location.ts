@@ -7,9 +7,16 @@
  * out-of-range input is REJECTED (returns null) so the UI can say so.
  */
 
+import { isKnownZone } from "../engine/civil";
+
 export interface Station {
   readonly lat: number;
   readonly lon: number;
+  /** The IANA zone of a city picked from the list (DEC-060); absent for a
+   * typed or located spot, which keeps the device's clock. */
+  readonly tz?: string;
+  /** That city's full name, "Fort Worth, Texas, US"; present only with `tz`. */
+  readonly city?: string;
 }
 
 export const DEFAULT_STATION: Station = { lat: 40.0, lon: -74.0 };
@@ -28,6 +35,16 @@ export function parseCoordinate(input: string, kind: "lat" | "lon"): number | nu
 
 const STORAGE_KEY = "day4-observatory.station";
 
+/** A stored city is kept only when both halves are sound and the browser
+ * still knows its zone; otherwise the spot stands alone, on the device clock. */
+function cityPart(parsed: object): Pick<Station, "tz" | "city"> {
+  const { tz, city } = parsed as { tz?: unknown; city?: unknown };
+  return typeof tz === "string" && typeof city === "string" &&
+      city.length > 0 && city.length <= 200 && isKnownZone(tz)
+    ? { tz, city }
+    : {};
+}
+
 export function loadStation(): Station {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -40,7 +57,7 @@ export function loadStation(): Station {
       Math.abs((parsed as Station).lat) <= 90 &&
       Math.abs((parsed as Station).lon) <= 180
     ) {
-      return { lat: (parsed as Station).lat, lon: (parsed as Station).lon };
+      return { lat: (parsed as Station).lat, lon: (parsed as Station).lon, ...cityPart(parsed) };
     }
     return DEFAULT_STATION;
   } catch {

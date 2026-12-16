@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { midnightUp, orientedPoint, playbackUnit } from "./playback";
 import { bearing } from "./scene-plinth";
 import { jumpTime, stepTime } from "./timecontrol";
+import { civilDayKey, useZone } from "../engine/civil";
 import { twilight } from "../engine/twilight";
 
-describe("observing tools (DEC-060)", () => {
+describe("observing tools (DEC-062)", () => {
   it("flips only a recognised preference and inverts both pointer axes", () => {
     expect([null, "", "noon", "true", "midnight"].map(midnightUp)).toEqual([false, false, false, false, true]);
     expect(orientedPoint(4, -7, true)).toEqual({ x: -4, y: 7 });
@@ -31,6 +32,22 @@ describe("observing tools (DEC-060)", () => {
     expect(new Date(pair.dawn!).getUTCHours()).toBe(4);
     expect(new Date(pair.dusk!).getUTCHours()).toBe(19);
     expect(twilight(+day, 80, 0)).toEqual({ dawn: null, dusk: null });
+  });
+
+  it("uses the selected city's date for both crossings across the date line", () => {
+    try {
+      const t = Date.UTC(2026, 11, 3, 23, 37);
+      for (const zone of ["Pacific/Honolulu", "Pacific/Kiritimati"]) {
+        useZone(zone);
+        const pair = twilight(t, 1.87, -157.4);
+        for (const event of [pair.dawn, pair.dusk]) {
+          expect(event).not.toBeNull();
+          expect(civilDayKey(event!)).toBe(civilDayKey(t));
+        }
+      }
+    } finally {
+      useZone(undefined);
+    }
   });
 
   it.each(["rise", "peak", "set"] as const)("moves beyond the previous lunar %s", (kind) => {

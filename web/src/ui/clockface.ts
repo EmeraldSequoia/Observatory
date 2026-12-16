@@ -5,6 +5,7 @@
  * NOON AT TOP, MIDNIGHT AT BOTTOM, hours increasing clockwise; 06 sits on the
  * left, 18 on the right. Angles are canvas radians (0 = +x, y grows downward).
  */
+import { civil } from "../engine/civil";
 
 export const TAU = Math.PI * 2;
 
@@ -13,12 +14,10 @@ export function hourToAngle(hours: number): number {
   return (hours / 24) * TAU + Math.PI / 2;
 }
 
-/** Hours-of-day (fractional, 0..24) of a timestamp in the viewer's timezone. */
+/** Hours-of-day (fractional, 0..24) of a timestamp on the civil clock in use (DEC-060). */
 export function localHoursOfDay(unixMillis: number): number {
-  const d = new Date(unixMillis);
-  return (
-    d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600 + d.getMilliseconds() / 3.6e6
-  );
+  const d = civil(unixMillis);
+  return d.hour + d.minute / 60 + d.second / 3600 + d.millisecond / 3.6e6;
 }
 
 export interface Point {

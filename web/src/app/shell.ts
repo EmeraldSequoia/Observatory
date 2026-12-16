@@ -71,6 +71,8 @@ export const IDS = {
   stationBar: "stationbar",
   latIn: "lat-in",
   lonIn: "lon-in",
+  cityIn: "city-in",
+  cityList: "city-list",
   setStation: "set-station",
   locate: "locate",
   stationStatus: "station-status",
@@ -149,6 +151,12 @@ export interface ShellHandlers {
   readonly onDismissTrouble: () => void;
   readonly onStation: (station: Station) => void;
   readonly onLocate: () => void;
+  /** Cities for what was typed in the station's search (DEC-060), best first;
+   * [] when nothing matches; null when the list is not in (its chunk failed
+   * to load), which is not the same as no match. */
+  readonly searchCities: (query: string) => readonly CityOption[] | null;
+  /** The viewer picked one of those cities, by its option id. */
+  readonly onCity: (id: number) => void;
   /** The viewer tapped a planet row, a key button or a ring on the dial
    * (DEC-055); null releases the lit ring. */
   readonly onLit: (name: string | null) => void;
@@ -217,6 +225,14 @@ export interface Shell {
 
 type Role = keyof typeof IDS;
 type Found = Partial<Record<Role, HTMLElement>>;
+
+/** One result in the station's city search: an id the handler understands,
+ * the name as listed, and the line under it ("Texas, US · CST"). */
+export interface CityOption {
+  readonly id: number;
+  readonly name: string;
+  readonly detail: string;
+}
 
 /** The units the rail carries, finest first: the second and the minute are
  * there because Parker asked for them beside the others (REQ-017). */
@@ -620,6 +636,11 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     setLine("moonRise", r.moonRise);
     setLine("moonSet", r.moonSet);
     setText("station", r.station);
+    if (els.station !== undefined && els.station.title !== r.stationLabel) {
+      els.station.title = r.stationLabel;
+      // The name stays the visible words; the rest is the description (DEC-060).
+      els.station.setAttribute("aria-description", `${r.stationLabel}. Change station`);
+    }
     setText("clock", r.clock);
     setText("zone", r.zone);
     setLine("ringEcho", r.ringEcho);
@@ -937,14 +958,117 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   const latIn = asInput(els.latIn);
   const lonIn = asInput(els.lonIn);
   const bay = els.stationBay ?? els.station?.closest(".bay") ?? null;
+  const cityIn = asInput(els.cityIn);
+  const cityList = els.cityList;
   const setBayOpen = (open: boolean): void => {
     bay?.classList.toggle("open", open);
     els.station?.setAttribute("aria-expanded", String(open));
-    if (open) latIn?.focus();
+    // A name is what most people know of where they are: the search comes first.
+    if (open) (cityIn ?? latIn)?.focus();
+    else closeCities();
   };
+  /** The station as it was last shown, so SET on untouched fields keeps a
+   * picked city's clock rather than quietly dropping it. */
+  let shownStation: Station | null = null;
+
+  /* City search (DEC-060): an ARIA combobox over a listbox. Arrow keys move
+     the active option, Enter picks it, Escape closes the list; a tap picks. */
+  let cityOptions: readonly CityOption[] = [];
+  let activeOption = -1;
+  const closeCities = (): void => {
+    cityOptions = [];
+    activeOption = -1;
+    if (cityList !== undefined) {
+      cityList.hidden = true;
+      cityList.replaceChildren();
+    }
+    cityIn?.setAttribute("aria-expanded", "false");
+    cityIn?.removeAttribute("aria-activedescendant");
+  };
+  const markActive = (i: number): void => {
+    activeOption = i;
+    cityList?.querySelectorAll<HTMLElement>(".city-opt").forEach((li, k) => {
+      li.classList.toggle("active", k === i);
+      li.setAttribute("aria-selected", String(k === i));
+      if (k === i) li.scrollIntoView?.({ block: "nearest" });
+    });
+    if (i >= 0) cityIn?.setAttribute("aria-activedescendant", `city-opt-${i}`);
+    else cityIn?.removeAttribute("aria-activedescendant");
+  };
+  const pickCity = (i: number): void => {
+    const option = cityOptions[i];
+    if (option === undefined) return;
+    if (cityIn !== null) cityIn.value = "";
+    closeCities();
+    stationStatus("");
+    handlers.onCity(option.id);
+  };
+  const searchCities = (): void => {
+    if (cityIn === null || cityList === undefined) return;
+    const query = cityIn.value.trim();
+    if (query === "") {
+      closeCities();
+      stationStatus("");
+      return;
+    }
+    const found = handlers.searchCities(query);
+    cityOptions = found ?? [];
+    activeOption = -1;
+    if (found === null) {
+      closeCities();
+      stationStatus("city list not loaded — enter coordinates");
+      return;
+    }
+    if (cityOptions.length === 0) {
+      closeCities();
+      stationStatus(`no city matches “${query}”`);
+      return;
+    }
+    stationStatus("");
+    cityList.replaceChildren(...cityOptions.map((option, i) => {
+      const li = doc.createElement("li");
+      li.id = `city-opt-${i}`;
+      li.className = "city-opt";
+      li.setAttribute("role", "option");
+      li.setAttribute("aria-selected", "false");
+      const name = doc.createElement("span");
+      name.className = "n";
+      name.textContent = option.name;
+      const detail = doc.createElement("span");
+      detail.className = "d";
+      detail.textContent = option.detail;
+      li.append(name, detail);
+      // Keep the field focused through the press, so the keyboard stays up on a phone.
+      li.addEventListener("pointerdown", (e) => e.preventDefault());
+      li.addEventListener("click", () => pickCity(i));
+      return li;
+    }));
+    cityList.hidden = false;
+    cityIn.setAttribute("aria-expanded", "true");
+    cityIn.removeAttribute("aria-activedescendant");
+  };
+  cityIn?.addEventListener("input", searchCities);
+  cityIn?.addEventListener("keydown", (e) => {
+    const n = cityOptions.length;
+    if (e.key === "ArrowDown" && n > 0) {
+      e.preventDefault();
+      markActive((activeOption + 1) % n);
+    } else if (e.key === "ArrowUp" && n > 0) {
+      e.preventDefault();
+      markActive(activeOption <= 0 ? n - 1 : activeOption - 1);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      // Enter on a typed name with nothing highlighted takes the best match.
+      if (n > 0) pickCity(activeOption < 0 ? 0 : activeOption);
+    } else if (e.key === "Escape" && n > 0) {
+      e.preventDefault();
+      closeCities();
+    }
+  });
   const stationStatus = (text: string): void => setText("stationStatus", text);
   /** Fills the entry and closes the bay: a station that took is no longer being entered. */
   const showStation = (station: Station): void => {
+    shownStation = station;
     if (latIn !== null) latIn.value = String(Number(station.lat.toFixed(4)));
     if (lonIn !== null) lonIn.value = String(Number(station.lon.toFixed(4)));
     setBayOpen(false);
@@ -962,7 +1086,11 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     }
     stationStatus("");
     setBayOpen(false);
-    handlers.onStation({ lat, lon });
+    // Untouched fields are the shown station, city and clock included; edited
+    // ones are a typed spot, which keeps the device's clock (DEC-060).
+    const same = shownStation !== null &&
+      lat === Number(shownStation.lat.toFixed(4)) && lon === Number(shownStation.lon.toFixed(4));
+    handlers.onStation(same && shownStation !== null ? shownStation : { lat, lon });
   };
   els.setStation?.addEventListener("click", applyStation);
   for (const input of [latIn, lonIn]) {
