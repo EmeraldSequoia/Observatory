@@ -136,6 +136,13 @@ export async function capture(url, output) {
           window.scrollTo({ left: 0, top: Math.round(top), behavior: 'instant' });
         }, ledgerFrame);
         await settle(page);
+        if (state === 'month' && viewport.name === 'phone') {
+          await page.locator('#station').click();
+          await page.locator('#city-in').fill('tokyo');
+          await page.locator('#city-opt-0 .d').waitFor();
+          await page.locator('#city-in').evaluate(el => el.scrollIntoView({ block: 'center' }));
+          await settle(page);
+        }
         if (ledgerFrame) {
           // A picture cannot fail by itself: the rows must really be in the frame.
           const rows = await page.locator('#tonight-all .lrow').evaluateAll((nodes) => nodes.filter((node) => {
