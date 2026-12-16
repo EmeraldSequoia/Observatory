@@ -1038,8 +1038,10 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
       detail.className = "d";
       detail.textContent = option.detail;
       li.append(name, detail);
-      // Keep the field focused through the press, so the keyboard stays up on a phone.
-      li.addEventListener("pointerdown", (e) => e.preventDefault());
+      // Keep mouse focus in the field. Cancelling a touch suppresses WebKit's click.
+      li.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse") e.preventDefault();
+      });
       li.addEventListener("click", () => pickCity(i));
       return li;
     }));
