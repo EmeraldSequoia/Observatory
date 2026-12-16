@@ -969,12 +969,15 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   const cityList = els.cityList;
   const setBayOpen = (open: boolean): void => {
     bay?.classList.toggle("open", open);
+    els.stationBar?.classList.toggle("open", open);
     if (els.sites) els.sites.hidden = !open;
     if (open) renderSites(openSites(siteStore));
     els.station?.setAttribute("aria-expanded", String(open));
     // A name is what most people know of where they are: the search comes first.
-    if (open) (cityIn ?? latIn)?.focus();
-    else closeCities();
+    if (open) {
+      (cityIn ?? latIn)?.focus();
+      bay?.scrollIntoView?.({ block: "start", behavior: "instant" });
+    } else closeCities();
   };
   /** The station as it was last shown, so SET on untouched fields keeps a
    * picked city's clock rather than quietly dropping it. */
