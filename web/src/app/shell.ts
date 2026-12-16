@@ -169,7 +169,7 @@ export interface ShellHandlers {
   readonly onStation: (station: Station) => void;
   readonly onLocate: () => void;
   /** Cities for what was typed in the station's search (DEC-060), best first;
-   * [] when nothing matches; null when the list is not in (its chunk failed
+   * [] when nothing matches; null when the list is not in (its file failed
    * to load), which is not the same as no match. */
   readonly searchCities: (query: string) => readonly CityOption[] | null;
   /** The viewer picked one of those cities, by its option id. */
@@ -222,7 +222,7 @@ export interface Shell {
   reportCopied(ok: boolean): void;
   /** Whether the TONIGHT fold is open (the programme paints only then). */
   isFoldOpen(): boolean;
-  /** Set the station entry's fields (after LOCATE succeeds). */
+  /** Remember the current station, refresh its fields and close the editor. */
   showStation(station: Station): void;
   /** Show a one-line status under the station entry; "" clears it. */
   stationStatus(text: string): void;
@@ -1026,12 +1026,15 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   const cityList = els.cityList;
   const setBayOpen = (open: boolean): void => {
     bay?.classList.toggle("open", open);
+    els.stationBar?.classList.toggle("open", open);
     if (els.sites) els.sites.hidden = !open;
     if (open) renderSites(openSites(siteStore));
     els.station?.setAttribute("aria-expanded", String(open));
     // A name is what most people know of where they are: the search comes first.
-    if (open) (cityIn ?? latIn)?.focus();
-    else closeCities();
+    if (open) {
+      (cityIn ?? latIn)?.focus();
+      bay?.scrollIntoView?.({ block: "start", behavior: "instant" });
+    } else closeCities();
   };
   /** The station as it was last shown, so SET on untouched fields keeps a
    * picked city's clock rather than quietly dropping it. */
@@ -1104,10 +1107,11 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
       detail.className = "d";
       detail.textContent = option.detail;
       li.append(name, detail);
-      // Keep mouse focus in the field. Cancelling a touch suppresses WebKit's click.
-      li.addEventListener("pointerdown", (e) => {
-        if (e.pointerType === "mouse") e.preventDefault();
-      });
+      // Keep the field focused through the press, so the keyboard stays up on a
+      // phone. Focus moves on mousedown, so that is the event to cancel: WebKit
+      // drops the click of a touch whose pointerdown was cancelled, and the tap
+      // then picked nothing (scripts/citytap.mjs).
+      li.addEventListener("mousedown", (e) => e.preventDefault());
       li.addEventListener("click", () => pickCity(i));
       return li;
     }));
