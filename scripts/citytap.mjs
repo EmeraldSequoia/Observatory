@@ -1,10 +1,8 @@
 // Drive a touch pick in the city search (DEC-060) the way a thumb does it, in
-// Chromium and in WebKit, at 390x844 and 820x1180:
+// Chromium and in WebKit, from 320px phones to 820px tablets:
 //   1. open the station, type "tokyo" with the field focused;
-//   2. tap the part of the first result that is on screen. On a 390x844 phone
-//      the list opens at the bottom edge and only the top of the first row
-//      shows, so the touch is aimed at that slice by coordinates. A locator
-//      tap would scroll the row into view first and test a different page;
+//   2. require a complete first result above the keyboard reserve, then tap
+//      by coordinates so a locator cannot scroll a hidden result into view.
 //   3. the tap must arrive as a click on the row, with the search field still
 //      focused through the press (the keyboard stays up on a phone), and the
 //      station must become Tokyo on Tokyo's clock.
@@ -28,12 +26,13 @@ assert(["localhost", "127.0.0.1"].includes(target.hostname) && target.protocol =
 const FIXED_TIME = "2026-12-04T00:37:00.000Z";
 const ENGINES = ["chromium", "webkit"];
 const VIEWPORTS = [
+  { name: "narrow", width: 320, height: 720 },
+  { name: "compact", width: 360, height: 800 },
+  { name: "wide phone", width: 430, height: 932 },
   { name: "phone", width: 390, height: 844 },
+  { name: "short phone", width: 390, height: 510 },
   { name: "tablet", width: 820, height: 1180 },
 ];
-/** The least of a row that counts as a target a thumb can find. */
-const MIN_VISIBLE = 12;
-
 const text = (page, sel) => page.locator(sel).evaluate((el) => el.textContent.trim());
 
 for (const engine of ENGINES) {
@@ -92,7 +91,10 @@ for (const engine of ENGINES) {
         for (const type of ["touchstart", "touchend", "click"]) {
           document.addEventListener(type, (e) => {
             if (!(e.target instanceof Element) || e.target.closest("#city-opt-0") === null) return;
+            // Closing the editor can shorten the document. Check for movement
+            // at delivery, before the station handler collapses the results.
             window.__tap.events.push(type);
+            window.__tap.scrollY = scrollY;
             if (type === "click") window.__tap.focusAtClick = document.activeElement?.id ?? "";
           }, true);
         }
@@ -101,7 +103,9 @@ for (const engine of ENGINES) {
       const top = Math.max(row.top, 0);
       const bottom = Math.min(row.bottom, row.vh);
       const visible = bottom - top;
-      assert(visible >= MIN_VISIBLE, `first result shows ${visible.toFixed(1)}px on screen; nothing to tap`);
+      assert(row.right - row.left >= row.vw * 0.7, "city results should span the editor");
+      assert(visible >= 44, "first city must be fully tappable");
+      assert(row.bottom <= row.vh * 0.6, "leave room below the result for the phone keyboard");
       const x = (Math.max(row.left, 0) + Math.min(row.right, row.vw)) / 2;
       const y = top + visible / 2;
       const under = await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest("#city-opt-0") !== null, [x, y]);
@@ -110,7 +114,7 @@ for (const engine of ENGINES) {
       await page.touchscreen.tap(x, y);
       // Long enough for a click that follows the touch; a missing one is the defect.
       await page.waitForFunction(() => window.__tap.events.includes("click"), null, { timeout: 2000 }).catch(() => {});
-      const tap = await page.evaluate(() => ({ ...window.__tap, scrollY }));
+      const tap = await page.evaluate(() => window.__tap);
       assert.equal(tap.scrollY, row.scrollY, "the page scrolled: the tap was not on the row as shown");
       assert(tap.events.includes("touchstart"), `no touch reached the row (${tap.events.join(", ") || "no events"})`);
       assert(tap.events.includes("click"),

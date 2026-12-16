@@ -23,6 +23,7 @@ import type { Scene, SceneMovement, ScenePlanet, SceneRing, SceneRow } from "./s
 import { GLANCE_ROWS } from "./scene-consts";
 import { parseCoordinate, type Station } from "./location";
 import { MODES, stepMode, type Mode } from "./mode";
+import { openSites, type SiteBook } from "./sites";
 import { orientedPoint, playback, playbackUnit } from "./playback";
 import { STEP_UNITS, type JumpBody, type JumpKind, type StepUnit } from "./timecontrol";
 import { beginDrag, hitSun, moveDrag, type DragState } from "./scrub";
@@ -70,6 +71,12 @@ export const IDS = {
   station: "station",
   stationBay: "station-bay",
   stationBar: "stationbar",
+  sites: "sites",
+  siteCurrent: "site-current",
+  siteName: "site-name",
+  saveSite: "save-site",
+  siteNotice: "site-notice",
+  siteList: "site-list",
   latIn: "lat-in",
   lonIn: "lon-in",
   cityIn: "city-in",
@@ -210,6 +217,7 @@ export interface Shell {
   showStation(station: Station): void;
   /** Show a one-line status under the station entry; "" clears it. */
   stationStatus(text: string): void;
+  setLocating(pending: boolean): void;
   /** A jump that found nothing to go to: its words under the planet's times,
    * where it was pressed; "" clears it. The sun always finds its event. */
   jumpNote(planet: string, text: string): void;
@@ -965,10 +973,15 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   const cityList = els.cityList;
   const setBayOpen = (open: boolean): void => {
     bay?.classList.toggle("open", open);
+    els.stationBar?.classList.toggle("open", open);
+    if (els.sites) els.sites.hidden = !open;
+    if (open) renderSites(openSites(siteStore));
     els.station?.setAttribute("aria-expanded", String(open));
     // A name is what most people know of where they are: the search comes first.
-    if (open) (cityIn ?? latIn)?.focus();
-    else closeCities();
+    if (open) {
+      (cityIn ?? latIn)?.focus();
+      bay?.scrollIntoView?.({ block: "start", behavior: "instant" });
+    } else closeCities();
   };
   /** The station as it was last shown, so SET on untouched fields keeps a
    * picked city's clock rather than quietly dropping it. */
@@ -1074,11 +1087,69 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   const stationStatus = (text: string): void => setText("stationStatus", text);
   /** Fills the entry and closes the bay: a station that took is no longer being entered. */
   const showStation = (station: Station): void => {
+    setLocating(false);
     shownStation = station;
     if (latIn !== null) latIn.value = String(Number(station.lat.toFixed(4)));
     if (lonIn !== null) lonIn.value = String(Number(station.lon.toFixed(4)));
     setBayOpen(false);
   };
+  // Read localStorage lazily, since even access to the property can throw.
+  const siteStore = {
+    getItem: (key: string) => win.localStorage.getItem(key),
+    setItem: (key: string, value: string) => win.localStorage.setItem(key, value),
+  };
+  const siteName = asInput(els.siteName);
+  let book: SiteBook;
+  let locating = false;
+  const setLocating = (pending: boolean): void => {
+    locating = pending;
+    els.saveSite?.toggleAttribute("disabled", locating || !book?.available);
+    setText("siteNotice", locating ? "Waiting for location before saving." : book?.notice ?? "");
+  };
+  const describeSite = (s: Station): string =>
+    `${s.lat.toFixed(4)}, ${s.lon.toFixed(4)} · ${s.tz ?? "device time"}`;
+  const renderSites = (next: SiteBook): void => {
+    book = next;
+    setText("siteCurrent", shownStation ? `Current · ${describeSite(shownStation)}` : "");
+    setLocating(locating);
+    if (siteName) siteName.disabled = !book.available;
+    els.siteList?.replaceChildren();
+    for (const site of book.sites) {
+      const row = doc.createElement("li");
+      row.className = "site-row";
+      const recall = doc.createElement("button");
+      recall.className = "recall";
+      recall.textContent = site.name;
+      recall.setAttribute("aria-label", `Recall ${site.name}, ${describeSite(site.station)}`);
+      const info = doc.createElement("small");
+      info.textContent = describeSite(site.station);
+      recall.append(info);
+      recall.addEventListener("click", () => {
+        handlers.onStation(site.station);
+        els.station?.focus();
+      });
+      const remove = doc.createElement("button");
+      remove.textContent = "Remove";
+      remove.setAttribute("aria-label", `Remove ${site.name}`);
+      remove.addEventListener("click", () => {
+        if (!win.confirm(`Remove “${site.name}” from saved sites on this device?`)) return;
+        renderSites(book.remove(site));
+        siteName?.focus();
+      });
+      row.append(recall, remove);
+      els.siteList?.append(row);
+    }
+  };
+  const saveCurrent = (): void => {
+    if (locating || !shownStation || !siteName || !book?.available) return;
+    const next = book.save(siteName.value, shownStation);
+    if (next.sites.length > book.sites.length) siteName.value = "";
+    renderSites(next);
+  };
+  els.saveSite?.addEventListener("click", saveCurrent);
+  siteName?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.isComposing) saveCurrent();
+  });
   els.station?.addEventListener("click", () => {
     setBayOpen(!(bay?.classList.contains("open") ?? false));
   });
@@ -1253,7 +1324,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     }).observe(stage);
   }
 
-  return { fit, paint, isFoldOpen, showStation, stationStatus, jumpNote, clearJumpNotes, showMode, showFrozen, showTrouble, showReport, reportCopied, chartStatus, showHint };
+  return { fit, paint, isFoldOpen, showStation, stationStatus, setLocating, jumpNote, clearJumpNotes, showMode, showFrozen, showTrouble, showReport, reportCopied, chartStatus, showHint };
 }
 
 /* ————— element lookup and row builders ————— */

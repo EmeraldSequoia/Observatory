@@ -45,21 +45,19 @@ function cityPart(parsed: object): Pick<Station, "tz" | "city"> {
     : {};
 }
 
+/** Copy only known fields from an untrusted local station record. */
+export function readStation(parsed: unknown): Station | null {
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
+  const { lat, lon } = parsed as Partial<Station>;
+  return typeof lat === "number" && typeof lon === "number" &&
+    Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon, ...cityPart(parsed) } : null;
+}
+
 export function loadStation(): Station {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw === null) return DEFAULT_STATION;
-    const parsed: unknown = JSON.parse(raw);
-    if (
-      typeof parsed === "object" && parsed !== null &&
-      typeof (parsed as Station).lat === "number" &&
-      typeof (parsed as Station).lon === "number" &&
-      Math.abs((parsed as Station).lat) <= 90 &&
-      Math.abs((parsed as Station).lon) <= 180
-    ) {
-      return { lat: (parsed as Station).lat, lon: (parsed as Station).lon, ...cityPart(parsed) };
-    }
-    return DEFAULT_STATION;
+    return readStation(JSON.parse(raw)) ?? DEFAULT_STATION;
   } catch {
     return DEFAULT_STATION;
   }
