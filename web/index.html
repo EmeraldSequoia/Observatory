@@ -615,7 +615,7 @@
          spare, so while it is open the dial keeps 320px and the page scrolls. */
       body:has(.timeentry:not([hidden])){overflow-y:auto;height:auto;min-height:100dvh}
       body:has(.timeentry:not([hidden])) .stage{min-height:344px;contain:size}
-  /* Expanded observing tools need the same tablet scroll space (DEC-062). */
+  /* Keep the dial floor while the view tools and observing controls share the page (DEC-064). */
   body:has(.observing:not([hidden])){overflow-y:auto;height:auto;min-height:100dvh}
   body:has(.observing:not([hidden])) .stage{min-height:344px;contain:size}
     }
@@ -799,6 +799,7 @@
     .view-tools{position:relative;flex:none;width:min(100%,820px);margin:0 auto;padding:0 var(--pad) 12px;box-sizing:border-box}
     .view-tools input[type=url]{width:100%;box-sizing:border-box;color:inherit;background:transparent;
       border:1px solid var(--hair);font:16px var(--mono);min-height:44px}
+    .view-tools summary{cursor:pointer;font:700 12px/46px var(--caps);letter-spacing:.12em;text-transform:uppercase}
     .view-tools label{cursor:pointer}
     .view-tools button{margin:4px 0}
     .view-tools[hidden],.view-tools input[hidden]{display:none}
