@@ -10,12 +10,12 @@ it("rotates the orbit without turning the phase disc upside down", () => {
     save() {}, restore() {}, beginPath() {}, fill() {}, arc() {},
     translate() { expect(angle).toBe(Math.PI); },
     rotate(delta: number) { angle += delta; },
-    ellipse() { expect(angle).toBeCloseTo(0, 12); },
+    ellipse() { expect(angle).toBeCloseTo(0.75, 12); },
   } as unknown as CanvasRenderingContext2D;
   expect.assertions(2);
   drawMoon(ctx, 160, 1, {
     hours: 18, phaseAngleDeg: 90, illuminatedFraction: 0.5, waxing: true,
-    orbit: 0.6, upArc: null,
+    orbit: 0.6, upArc: null, brightLimbRad: 0.75,
   }, Math.PI);
 });
 

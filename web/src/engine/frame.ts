@@ -9,6 +9,7 @@
  * Currently backed by astronomy-engine (MIT, ~1 arcminute accuracy — ASM-001).
  */
 
+import { brightLimb } from "./limb";
 import {
   Body,
   Equator,
@@ -56,7 +57,9 @@ export interface MoonState {
   readonly ageDays: number;
   /** Fraction of the disc illuminated, 0..1. */
   readonly illuminatedFraction: number;
-  /** True from new toward full (light grows on the right in the north). */
+  /** Bright limb clockwise from screen right in the local zenith-up sky. */
+  readonly brightLimbRad: number;
+  /** True from new toward full. */
   readonly waxing: boolean;
   readonly altitudeDeg: number;
   readonly azimuthDeg: number;
@@ -139,6 +142,10 @@ export function frame(
       phaseAngleDeg,
       ageDays: (phaseAngleDeg / 360) * SYNODIC_MONTH_DAYS,
       illuminatedFraction: moonIllum.phase_fraction,
+      brightLimbRad: brightLimb(
+        Horizon(date, observer, moonEq.ra, moonEq.dec),
+        Horizon(date, observer, sunEq.ra, sunEq.dec),
+      ),
       waxing: phaseAngleDeg < 180,
       altitudeDeg: moonHor.altitude,
       azimuthDeg: moonHor.azimuth,

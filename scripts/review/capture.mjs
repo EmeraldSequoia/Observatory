@@ -74,6 +74,10 @@ export async function capture(url, output) {
         await page.locator('#tonight-list .lrow').nth(1).waitFor({ state: 'visible' });
         await settle(page);
         const beforeCanvas = await page.locator('canvas').evaluateAll((nodes) => nodes.map((node) => node.toDataURL()));
+        if (state === 'loaded') {
+          assert.match(await page.locator('#sky-transcript').textContent(), /bright side faces/,
+            'The captured Moon needs a spoken orientation (DEC-066)');
+        }
         if (state === 'month') {
           await page.getByRole('button', { name: 'Forward one month', exact: true }).click();
           await page.waitForFunction(() => document.querySelector('#when')?.textContent?.includes('Oct '));

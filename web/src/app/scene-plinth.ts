@@ -652,6 +652,8 @@ export function sceneSpoken(input: PlinthInput): string {
       sunAzimuthDeg: s.sun.azimuthDeg,
       moonPhaseName: phaseName(s.moon.phaseAngleDeg) || "moon",
       moonAgeDays: s.moon.ageDays,
+      ...(s.moon.illuminatedFraction > 0.005 && s.moon.illuminatedFraction < 0.995
+        ? { limbRad: s.moon.brightLimbRad } : {}),
       riseHHMM: s.sun.nextRiseUnixMillis === null ? null : fmt12(s.sun.nextRiseUnixMillis),
       setHHMM: s.sun.nextSetUnixMillis === null ? null : fmt12(s.sun.nextSetUnixMillis),
       lit: litRingNow(r),

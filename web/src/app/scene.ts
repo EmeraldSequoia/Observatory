@@ -102,7 +102,9 @@ export interface SceneMoon {
   readonly phaseAngleDeg: number;
   /** Lit area of the disc, 0..1, straight from the engine. The disc draws this. */
   readonly illuminatedFraction: number;
-  /** True while the moon is growing; decides which side of the disc is lit. */
+  /** Direction of the illuminated limb clockwise from screen right, zenith up. */
+  readonly brightLimbRad: number;
+  /** True while the moon is growing. */
   readonly waxing: boolean;
   /** Orbit radius as a fraction of R. */
   readonly orbit: number;

@@ -40,6 +40,7 @@ export interface TranscriptState {
   readonly sunAzimuthDeg: number;
   readonly moonPhaseName: string;
   readonly moonAgeDays: number;
+  readonly limbRad?: number;
   /** "05:12" or null in polar conditions. */
   readonly riseHHMM: string | null;
   readonly setHHMM: string | null;
@@ -82,7 +83,10 @@ export function transcript(s: TranscriptState): string {
     s.riseHHMM === null || s.setHHMM === null
       ? "There is no sunrise or sunset at this station today."
       : `Sunrise at ${s.riseHHMM}, sunset at ${s.setHHMM}.`;
-  const moon = `The moon is a ${s.moonPhaseName}, ${s.moonAgeDays.toFixed(1)} days old.`;
+  const directions = ["right", "lower right", "down", "lower left", "left", "upper left", "up", "upper right"];
+  const limb = s.limbRad === undefined ? "" :
+    " Its bright side faces " + directions[(Math.round(s.limbRad * 4 / Math.PI) + 8) % 8] + " with the sky overhead at the top.";
+  const moon = `The moon is a ${s.moonPhaseName}, ${s.moonAgeDays.toFixed(1)} days old.` + limb;
   const ring = litRingSentence(s.lit);
   return ring === "" ? `${sun} ${light} ${moon}` : `${sun} ${light} ${moon} ${ring}`;
 }

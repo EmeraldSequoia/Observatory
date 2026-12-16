@@ -151,6 +151,7 @@ export function sceneMoon(input: CoreInput): SceneMoon {
     // disc derived from one and a readout from the other can never agree
     // exactly. The disc and the transcript now speak from one number.
     illuminatedFraction: frame.moon.illuminatedFraction,
+    brightLimbRad: frame.moon.brightLimbRad,
     waxing: frame.moon.waxing,
     orbit: FACE.moonOrbit,
     upArc,
