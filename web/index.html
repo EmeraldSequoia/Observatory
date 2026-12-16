@@ -417,8 +417,7 @@
        each a swatch over a plain name, each 44px tall (DEC-053), each
        lighting its ring exactly as its row does. It stands in the ledger's
        header, so it is visible while TONIGHT is folded: beside the word on a
-       tablet, where the row has the width and the viewport is locked, so the
-       dial pays for the header's height once (616 → 592px at 820×1180); on
+       tablet, where the clock actions now sit below the steppers (DEC-070); on
        its own line under it on a phone, where the page scrolls. The chosen
        one is in the sun's gold and says so (aria-pressed). The header's
        children are ordered by `order`: the word, the note, (the echo on a
@@ -596,36 +595,15 @@
        thumbnail, its numerals unreadable. The dial keeps 320px (DEC-053) and
        the page scrolls instead, as Constellations already does. */
     @media screen and (min-width:721px){
-      /* When the stacked controls would shrink the dial, let the page
-         scroll instead. Tall tablets still fit without scrolling (DEC-070). */
-      html[data-mode="day4"] body{overflow-y:auto}
+      /* DEC-070. Keep a single document scrollport in every Stargazer
+         state. A scrolling body would trap the sticky landscape dial. */
+      html[data-mode="day4"] body{overflow:visible;height:auto;min-height:100dvh}
       html[data-mode="day4"] #stage{min-height:344px;contain:size}
-      /* Only the tablet canvas sizes itself from the stage. On phones the
-         stage must grow around the viewport-sized dial, even in fullscreen. */
-      html[data-mode="day4"]:fullscreen body{overflow-y:auto;height:auto;min-height:100dvh}
-      html[data-mode="day4"]:fullscreen #stage{min-height:344px;contain:size}
       html[data-mode="planets"] body{overflow-y:auto;height:auto;min-height:100dvh}
       /* `contain:size` so the stage is sized by the column and not by the
          canvas it holds — otherwise the dial's last size becomes the stage's
          content height, the column grows around it, and nothing ever shrinks. */
       html[data-mode="planets"] .stage{min-height:344px;contain:size}
-      /* The open TONIGHT fold is the same shape: seventy rows under a locked
-         viewport were simply cut off at the bottom of a tablet, unreachable
-         by any scroll. Kept as separate rules: a browser without :has() drops
-         the whole list a selector it cannot parse appears in. */
-      /* The station editor and its results need scroll space too. */
-      body:has(.stationbar.open){overflow-y:auto;height:auto;min-height:100dvh}
-      body:has(.stationbar.open) #stage{min-height:344px;contain:size}
-      body:has(.tonight.open){overflow-y:auto;height:auto;min-height:100dvh}
-      body:has(.tonight.open) .stage{min-height:344px;contain:size}
-      /* And the open date-and-time entry (DEC-057): its row comes out of the
-         dial's share of a locked viewport, which a tablet on its side cannot
-         spare, so while it is open the dial keeps 320px and the page scrolls. */
-      body:has(.timeentry:not([hidden])){overflow-y:auto;height:auto;min-height:100dvh}
-      body:has(.timeentry:not([hidden])) .stage{min-height:344px;contain:size}
-  /* Keep the dial floor while the view tools and observing controls share the page (DEC-064). */
-  body:has(:is(#observing,#shared-banner):not([hidden])){overflow-y:auto;height:auto;min-height:100dvh}
-  body:has(:is(#observing,#shared-banner):not([hidden])) .stage{min-height:344px;contain:size}
     }
 
     /* ————— the Constellations view: one chart, then the sky to choose from (REQ-015) —————
@@ -717,17 +695,14 @@
       .focus-lead{font-size:19px}
       .focus-note{font-size:15px}
     }
-    /* A phone of 360px or more has a cell of 109px or more, room for air
-       between each chip and its unit's name; at 320 (96px) and on a tablet's
-       one row (about 90px) MONTH needs all of it, so they stay flush. */
+    /* At 320px the arrows sit flush against the month label. */
     @media (min-width:360px) and (max-width:720px){.cell{gap:6px}}
     @media screen and (min-width:721px){
       .cell{flex:1 1 16%;gap:6px}
       .rail-acts{flex:1 1 100%;border-top:1px solid var(--hair-soft);min-height:45px}
-      #now,#freeze,#time-toggle{flex:1 1 0}
+      #now,#freeze,#time-toggle,#observing-toggle{flex:1 1 0}
     }
     @media screen and (min-width:1024px) and (orientation:landscape){
-      html[data-mode="day4"] body{overflow:visible;height:auto;min-height:100dvh}
       html[data-mode="day4"] main{display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);
         max-width:1480px;width:100%;margin:0 auto;align-items:start;align-content:start}
       html[data-mode="day4"] .view-tools{grid-column:1/-1}
@@ -758,9 +733,7 @@
        "Background graphics" in the print dialogue, which is the same thing
        every dark-themed site asks for and the honest cost of this choice.
 
-       The layout is also released. The page is a viewport-locked flex column
-       (`height:100dvh`, `overflow:hidden`) that fits a screen and nothing
-       else; on paper it has to flow, and the dial is sized in millimetres
+       Print uses a single flowing column and sizes the dial in millimetres
        because A4 is not a viewport. Chrome you cannot operate with paper in
        hand — the time-travel rail, the station entry, the mode tabs — is
        hidden, and the readouts keep. */

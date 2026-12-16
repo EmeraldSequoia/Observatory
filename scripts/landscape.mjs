@@ -29,6 +29,13 @@ for (const engine of [chromium, webkit]) {
         await el("#gauges").evaluate(e => e.scrollIntoView({ block: "end" }));
         const after = await el("#sky").boundingBox();
         assert(after.y >= 0 && after.y + after.height <= height, "dial scrolled out of view");
+        // Scroll past the header, where a non-sticky stage would disappear.
+        await el("#tonight-toggle").click();
+        await page.evaluate(() => scrollTo(0, 600));
+        await page.waitForFunction(() => scrollY >= 500);
+        const pinned = await el("#stage").boundingBox();
+        assert(Math.abs(pinned.y) <= 1, width + ": open folds lost the sticky dial at " + pinned.y);
+        await el("#tonight-toggle").click();
       } else {
         assert(sky.y + sky.height <= rail.y, "portrait controls overlap dial");
       }
