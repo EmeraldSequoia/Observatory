@@ -2,13 +2,13 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
-const { chromium } = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
+const { chromium, webkit } = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
 const url = new URL(process.argv[2] ?? "http://127.0.0.1:4173/");
 assert.equal(url.protocol, "http:");
 assert(["localhost", "127.0.0.1"].includes(url.hostname));
 const out = "web/.shots/observing";
 await mkdir(out, { recursive: true });
-const browser = await chromium.launch();
+const browser = await (process.argv[3] === "webkit" ? webkit : chromium).launch();
 try {
   for (const [width, height] of [[390, 844], [820, 1180], [320, 720]]) {
     const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true,
@@ -21,9 +21,20 @@ try {
     await page.goto(url.href, { waitUntil: "networkidle" });
     const instant = () => page.locator("#when").innerText();
     await page.locator("#freeze").tap();
-    await page.locator("#observing summary").tap();
+    await page.locator("#observing-toggle").tap();
     for (const id of ["sun-bearing", "moon-bearing"]) assert.match(await page.locator("#" + id).innerText(), /az [0-9]+°/);
     assert.match(await page.locator("#twilight").innerText(), /Dawn .*am .*Dusk .*pm/);
+    await page.locator("#gauge-toggle").click();
+    const direction = id => page.locator("#" + id).evaluate(n => n.transform.baseVal.getItem(0).angle);
+    await page.waitForFunction(() => document.querySelector("#alt-needle").hasAttribute("transform"));
+    assert(Math.abs(await direction("alt-needle") + 73.438) < 0.1, "solar altitude needle reversed");
+    assert(Math.abs(await direction("az-needle") - 178.538) < 0.1, "solar compass incorrect");
+    await page.locator("#gauge-body").selectOption({ label: "Moon" });
+    assert.match(await page.locator("#gauge-reading").innerText(), /Moon .*az 93°/);
+    assert(Math.abs(await direction("az-needle") - 93.107) < 0.1, "choice left stale compass");
+    await page.locator("#gauge-body").selectOption({ label: "Mars" });
+    assert(Math.abs(await direction("az-needle") - 247.14) < 0.1, "planet compass incorrect");
+    await page.locator("#gauge-toggle").click();
     for (const id of ["moon-rise", "moon-set", "moon-peak", "sun-peak"]) {
       const before = await instant();
       await page.locator("#" + id).tap();
@@ -76,11 +87,28 @@ try {
       }
     }
     assert(radius, "noon Sun must be draggable at the bottom with midnight up");
+    // WebKit rounds delivered pointer positions. Measure the actual arc rather
+    // than assuming a fractional CSS centre was delivered at both ends.
+    await sky.evaluate(el => {
+      window.arc = [];
+      for (const event of ["pointerdown", "pointermove"]) el.addEventListener(event, e => {
+        if (!e.buttons) return;
+        const rect = el.getBoundingClientRect();
+        const r = el.width / (2 * Math.min(devicePixelRatio, 3));
+        window.arc.push(Math.atan2(e.clientY - rect.top - r, e.clientX - rect.left - r));
+      });
+    });
     await page.mouse.move(x, y + radius);
     await page.mouse.down();
     await page.mouse.move(x - radius, y, { steps: 12 });
     await page.mouse.up();
-    assert.match(await instant(), /6:00:00 pm/);
+    const arc = await page.evaluate(() => window.arc);
+    const turn = (arc.at(-1) - arc[0] + Math.PI * 2) % (Math.PI * 2);
+    assert(Math.abs(turn - Math.PI / 2) < 2 / radius, "expected a quarter-turn drag");
+    const time = (await instant()).match(/(\d+):(\d+):(\d+) pm/);
+    assert(time, "drag must reach the evening");
+    const seconds = Number(time[1]) * 3600 + Number(time[2]) * 60 + Number(time[3]);
+    assert(Math.abs(seconds - turn * 43200 / Math.PI) <= 1, "clock did not follow the delivered arc");
     assert.deepEqual(errors, []);
     await page.close();
     console.log(width, "observing controls passed");

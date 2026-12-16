@@ -85,8 +85,10 @@ export async function capture(url, output) {
           await page.locator('#site-name').fill('Club field');
           await page.locator('#save-site').click();
           await page.locator('#site-list .recall').waitFor({ state: 'visible' });
-          await page.locator('#observing summary').click();
+          await page.locator('#observing-toggle').click();
           await page.locator('#midnight').check();
+          await page.locator('#gauge-toggle').click();
+          await page.locator('#gauge-body').selectOption({ label: 'Moon' });
           await page.locator('#twilight').waitFor({ state: 'visible' });
         } else if (state === 'tonight') {
           await page.locator('#tonight-toggle').click();
@@ -149,7 +151,7 @@ export async function capture(url, output) {
         await settle(page);
         // Frame the saved station with the observing controls (DEC-063).
         if (state === 'month') {
-          await page.locator('#sites').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+          await page.locator('#gauges').evaluate((el) => el.scrollIntoView({ block: 'center' }));
           await settle(page);
         }
         if (state === 'planets' && viewport.name === 'tablet') {
