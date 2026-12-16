@@ -65,6 +65,9 @@ function moveStation(next: Station): void {
   saveStation(station);
   useZone(station.tz);
   nameStation();
+  shell.showStation(station);
+  shell.stationStatus("");
+  tick();
 }
 /** Time-travel offset: displayed time = real now + offset. 0 = live. */
 let offsetMillis = 0;
@@ -219,9 +222,6 @@ const shell = bind(document, {
   },
   onStation: (next: Station) => {
     moveStation(next);
-    shell.showStation(station);
-    shell.stationStatus("");
-    tick();
   },
   searchCities: (query: string) => {
     if (cities === null) return null;
@@ -238,9 +238,6 @@ const shell = bind(document, {
     if (c === undefined) return;
     // A picked city brings its own clock: the readouts move to its zone.
     moveStation({ lat: c.lat, lon: c.lon, tz: c.tz, city: cityLabel(c) });
-    shell.showStation(station);
-    shell.stationStatus("");
-    tick();
   },
   onLocate: () => {
     if (!("geolocation" in navigator)) {
@@ -252,9 +249,6 @@ const shell = bind(document, {
       (pos) => {
         // A located spot keeps the device's clock: it is where the device is.
         moveStation({ lat: pos.coords.latitude, lon: pos.coords.longitude });
-        shell.showStation(station);
-        shell.stationStatus("");
-        tick();
       },
       () => shell.stationStatus("location denied — enter coordinates"),
     );

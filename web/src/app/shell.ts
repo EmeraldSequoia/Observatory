@@ -189,7 +189,7 @@ export interface Shell {
   reportCopied(ok: boolean): void;
   /** Whether the TONIGHT fold is open (the programme paints only then). */
   isFoldOpen(): boolean;
-  /** Set the station entry's fields (after LOCATE succeeds). */
+  /** Remember the current station, refresh its fields and close the editor. */
   showStation(station: Station): void;
   /** Show a one-line status under the station entry; "" clears it. */
   stationStatus(text: string): void;

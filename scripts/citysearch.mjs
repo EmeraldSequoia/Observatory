@@ -165,6 +165,12 @@ try {
     assert.match(await text(page, "#zone"), /^(GMT\+9|JST)$/);
     say("after reload: still Tokyo, on Tokyo's clock");
 
+    await page.locator("#station").click();
+    await page.locator("#set-station").click();
+    await page.locator("#stationbar").waitFor({ state: "hidden" });
+    assert.equal(await text(page, "#timeline"), "9:37 am", "unchanged city keeps its clock");
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("day4-observatory.station")).tz), "Asia/Tokyo");
+
     // 4. No match says so, in the status line, and shows no list.
     await page.locator("#station").click();
     await page.locator("#city-in").pressSequentially("qqqzzz", { delay: 10 });
