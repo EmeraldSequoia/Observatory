@@ -54,6 +54,7 @@ export const IDS = {
   zoneNote: "zone-note",
   passion: "passion",
   observing: "observing",
+  observingToggle: "observing-toggle",
   sunBearing: "sun-bearing",
   moonBearing: "moon-bearing",
   twilight: "twilight",
@@ -255,6 +256,7 @@ export interface Shell {
   showStation(station: Station): void;
   /** Show a one-line status under the station entry; "" clears it. */
   stationStatus(text: string): void;
+  setLocating(pending: boolean): void;
   /** A jump that found nothing to go to: its words under the planet's times,
    * where it was pressed; "" clears it. The sun always finds its event. */
   jumpNote(planet: string, text: string): void;
@@ -852,6 +854,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
           : null;
         if (next === null) return;
         e.preventDefault();
+        motion.stop();
         handlers.onMode(next);
         tabs.get(next)?.focus();
       });
@@ -1019,15 +1022,16 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   }, true);
   doc.addEventListener("input", motion.stop, true);
   dial?.addEventListener("pointerdown", motion.stop);
-  els.observing?.addEventListener("toggle", () => {
-    if (!els.observing?.hasAttribute("open")) motion.stop();
+  els.observingToggle?.addEventListener("click", () => {
+    if (!els.observing) return;
+    els.observing.hidden = !els.observing.hidden;
+    els.observingToggle?.setAttribute("aria-expanded", String(!els.observing.hidden));
   });
   const top = els.midnight as HTMLInputElement | undefined;
   if (top) {
     top.checked = midnight;
     top.addEventListener("change", () => {
-      midnight = top.checked;
-      handlers.onOrientation(midnight);
+      handlers.onOrientation(top.checked);
     });
   }
   if (els.prevYear) motion.arrow(els.prevYear, () => handlers.onStep("year", -1));
@@ -1258,6 +1262,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   const stationStatus = (text: string): void => setText("stationStatus", text);
   /** Fills the entry and closes the bay: a station that took is no longer being entered. */
   const showStation = (station: Station): void => {
+    setLocating(false);
     shownStation = station;
     if (latIn !== null) latIn.value = String(Number(station.lat.toFixed(4)));
     if (lonIn !== null) lonIn.value = String(Number(station.lon.toFixed(4)));
@@ -1270,19 +1275,27 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   };
   const siteName = asInput(els.siteName);
   let book: SiteBook;
+  let locating = false;
+  const setLocating = (pending: boolean): void => {
+    locating = pending;
+    els.saveSite?.toggleAttribute("disabled", locating || !book?.available);
+    setText("siteNotice", locating ? "Waiting for location before saving." : book?.notice ?? "");
+  };
   const describeSite = (s: Station): string =>
     `${s.lat.toFixed(4)}, ${s.lon.toFixed(4)} · ${s.tz ?? "device time"}`;
   const renderSites = (next: SiteBook): void => {
     book = next;
     setText("siteCurrent", shownStation ? `Current · ${describeSite(shownStation)}` : "");
-    setText("siteNotice", book.notice);
+    setLocating(locating);
+    if (siteName) siteName.disabled = !book.available;
     els.siteList?.replaceChildren();
     for (const site of book.sites) {
-      const row = doc.createElement("div");
+      const row = doc.createElement("li");
       row.className = "site-row";
       const recall = doc.createElement("button");
       recall.className = "recall";
       recall.textContent = site.name;
+      recall.setAttribute("aria-label", `Recall ${site.name}, ${describeSite(site.station)}`);
       const info = doc.createElement("small");
       info.textContent = describeSite(site.station);
       recall.append(info);
@@ -1303,7 +1316,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     }
   };
   const saveCurrent = (): void => {
-    if (!shownStation || !siteName || !book) return;
+    if (locating || !shownStation || !siteName || !book?.available) return;
     const next = book.save(siteName.value, shownStation);
     if (next.sites.length > book.sites.length) siteName.value = "";
     renderSites(next);
@@ -1365,7 +1378,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
       return orientedPoint(
         (e.clientX - rect.left) * DPR - W / 2,
         (e.clientY - rect.top) * DPR - W / 2,
-        midnight,
+        top?.checked ?? midnight,
       );
     };
     const overSun = (p: { x: number; y: number }): boolean =>
@@ -1506,7 +1519,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     }).observe(stage);
   }
 
-  return { fit, paint, isFoldOpen, showStation, stationStatus, jumpNote, clearJumpNotes, showMode, showFrozen, showTrouble, showReport, reportCopied, chartStatus, showHint };
+  return { fit, paint, isFoldOpen, showStation, stationStatus, setLocating, jumpNote, clearJumpNotes, showMode, showFrozen, showTrouble, showReport, reportCopied, chartStatus, showHint };
 }
 
 /* ————— element lookup and row builders ————— */
