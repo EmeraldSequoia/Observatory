@@ -615,6 +615,9 @@
          spare, so while it is open the dial keeps 320px and the page scrolls. */
       body:has(.timeentry:not([hidden])){overflow-y:auto;height:auto;min-height:100dvh}
       body:has(.timeentry:not([hidden])) .stage{min-height:344px;contain:size}
+  /* Expanded observing tools need the same tablet scroll space (DEC-062). */
+  body:has(.observing[open]){overflow-y:auto;height:auto;min-height:100dvh}
+  body:has(.observing[open]) .stage{min-height:344px;contain:size}
     }
 
     /* ————— the Constellations view: one chart, then the sky to choose from (REQ-015) —————

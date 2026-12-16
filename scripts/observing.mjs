@@ -11,7 +11,7 @@ await mkdir(out, { recursive: true });
 const engine = process.argv[3] === "webkit" ? webkit : chromium;
 const browser = await engine.launch();
 try {
-  for (const [width, height] of [[390, 844], [820, 1180], [320, 720]]) {
+  for (const [width, height] of [[390, 844], [820, 1180], [1180, 820], [320, 720]]) {
     const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true,
       timezoneId: "UTC", reducedMotion: "no-preference" });
     page.setDefaultTimeout(5000);
@@ -23,6 +23,13 @@ try {
     const instant = () => page.locator("#when").innerText();
     await page.locator("#freeze").tap();
     await page.locator("#observing-toggle").tap();
+    if (width >= 721) {
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+      const dial = await page.locator("#sky").boundingBox();
+      assert(dial.width >= 320, `open tools at ${width}: dial shrank to ${dial.width}px`);
+      assert(await page.evaluate(() => document.body.scrollHeight <= innerHeight ||
+        getComputedStyle(document.body).overflowY === "auto"), "expanded tools must allow scrolling");
+    }
     for (const id of ["sun-bearing", "moon-bearing"]) assert.match(await page.locator("#" + id).innerText(), /az [0-9]+°/);
     assert.match(await page.locator("#twilight").innerText(), /Dawn .*am .*Dusk .*pm/);
     for (const id of ["moon-rise", "moon-set", "moon-peak", "sun-peak"]) {
