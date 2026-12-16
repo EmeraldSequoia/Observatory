@@ -678,7 +678,8 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     if (!orrery?.open || !els.orbitList) return;
     const ctx = asCanvas(els.orbitChart)?.getContext("2d");
     if (ctx) drawOrrery(ctx, scene.orbits);
-    setText("orbitWhen", scene.readouts.when + " · " + scene.readouts.zone);
+    const date = scene.readouts.when + " · " + scene.readouts.zone;
+    if (els.orbitWhen?.textContent !== date) setText("orbitWhen", date);
     for (const [i, dot] of scene.orbits.entries()) {
       const list = els.orbitList;
       const item = list.children[i] ?? list.appendChild(list.ownerDocument.createElement("li"));

@@ -15,7 +15,7 @@ export function drawOrrery(ctx: CanvasRenderingContext2D, dots: readonly SceneOr
   ctx.beginPath();
   ctx.arc(200, 200, 12, 0, 2 * Math.PI);
   ctx.fill();
-  ctx.font = "bold 16px " + THEME.fontMono;
+  ctx.font = "bold 20px " + THEME.fontMono;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   for (const dot of dots) {
