@@ -150,7 +150,8 @@ export async function capture(url, output) {
         }
         if (state === 'planets' && viewport.name === 'tablet') {
           await page.locator('#share summary').click();
-          await page.locator('#share').evaluate((el) => el.scrollIntoView({ block: 'end' }));
+          await page.locator('#guide-toggle').click();
+          await page.locator('#field-guide').evaluate((el) => el.scrollIntoView({ block: 'end' }));
           await settle(page);
         }
         if (ledgerFrame) {

@@ -1,0 +1,57 @@
+// DEC-065. Exercise native fullscreen where the browser permits it.
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+const { chromium, webkit } = createRequire(new URL("./review/package.json", import.meta.url))("playwright");
+const url = new URL(process.argv[2] ?? "http://127.0.0.1:4173/");
+assert(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname));
+for (const engine of [chromium, webkit]) {
+  const browser = await engine.launch();
+  try {
+    for (const [width, height] of [[390, 844], [820, 1180], [844, 390]]) {
+      const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true,
+        timezoneId: "UTC", reducedMotion: "reduce" });
+      const errors = [];
+      page.on("pageerror", e => errors.push(e.message));
+      page.setDefaultTimeout(5000);
+      await page.goto(url.href, { waitUntil: "networkidle" });
+      const el = selector => page.locator(selector);
+      await el("#freeze").click();
+      const before = await el("#when").textContent();
+      const button = el("#screen-toggle");
+      const supported = await page.evaluate(() => Boolean(document.fullscreenEnabled &&
+        document.documentElement.requestFullscreen && document.exitFullscreen));
+      assert.equal(await button.isVisible(), supported);
+      if (supported) {
+        await button.click();
+        await page.waitForFunction(() => !!document.fullscreenElement || document.getElementById("screen-notice").textContent);
+        if (await page.evaluate(() => !!document.fullscreenElement)) {
+          await page.getByRole("button", { name: "Exit fullscreen" }).click();
+          await page.waitForFunction(() => !document.fullscreenElement);
+          await page.getByRole("button", { name: "Enter fullscreen" }).waitFor();
+          console.log(engine.name(), width, "native entry and exit");
+        } else {
+          assert.match(await el("#screen-notice").innerText(), /declined/);
+          console.log(engine.name(), width, "browser declined native entry");
+        }
+        await page.evaluate(() => {
+          document.documentElement.requestFullscreen = async () => { throw new Error("denied"); };
+        });
+        await button.click();
+        await page.waitForFunction(() => document.getElementById("screen-notice").textContent.includes("declined"));
+      } else console.log(engine.name(), width, "fullscreen unavailable, control hidden");
+      assert.equal(await el("#when").textContent(), before);
+      assert.equal(await el("#freeze").getAttribute("aria-pressed"), "true");
+      await el("#guide-toggle").focus();
+      await page.keyboard.press("Enter");
+      await el("#field-guide figure").first().waitFor();
+      assert.equal(await el("#field-guide figure svg").count(), 3);
+      assert.equal(await el("#field-guide figure figcaption").count(), 3);
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+        [...document.querySelectorAll("figcaption")].every(c => c.clientWidth >= c.scrollWidth)));
+      await el("#guide-toggle").click();
+      await el("#field-guide figure").first().waitFor({ state: "hidden" });
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+}

@@ -92,7 +92,7 @@ const CLEARANCE = 2;
  *  listed: how many planets are up depends on the date, so they are matched
  *  by class, and there must be at least one. */
 const TABS = ["tab-day4", "tab-constellations", "tab-planets"];
-const COMMON = [...TABS, "Share this view", "share-area", "share-copy"];
+const COMMON = [...TABS, "guide-toggle", "screen-toggle", "Share this view", "share-area", "share-copy"];
 const EXPECTED = [
   ...COMMON,
   "Site name", "save-site", "station", "Latitude", "Longitude", "set-station", "locate",

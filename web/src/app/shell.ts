@@ -23,6 +23,7 @@ import type { Scene, SceneMovement, ScenePlanet, SceneRing, SceneRow } from "./s
 import { GLANCE_ROWS } from "./scene-consts";
 import { parseCoordinate, type Station } from "./location";
 import { MODES, stepMode, type Mode } from "./mode";
+import { screenAction, toggleScreen } from "./fullscreen";
 import { openSites, type SiteBook } from "./sites";
 import { orientedPoint, playback, playbackUnit } from "./playback";
 import { STEP_UNITS, type JumpBody, type JumpKind, type StepUnit } from "./timecontrol";
@@ -88,6 +89,8 @@ export const IDS = {
   steppers: "steppers",
   now: "now",
   freeze: "freeze",
+  screenToggle: "screen-toggle",
+  screenNotice: "screen-notice",
   sharePanel: "share",
   shareArea: "share-area",
   shareCopy: "share-copy",
@@ -779,6 +782,22 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     hint.textContent = RING_HINT;
     hint.hidden = !show;
   };
+  const updateScreen = (): void => {
+    const action = screenAction(doc);
+    if (els.screenToggle) {
+      els.screenToggle.hidden = action === null;
+      els.screenToggle.textContent = action ?? "";
+    }
+    setText("screenNotice", "");
+  };
+  updateScreen();
+  doc.addEventListener("fullscreenchange", updateScreen);
+  els.screenToggle?.addEventListener("click", async () => {
+    const message = await toggleScreen(doc);
+    updateScreen();
+    setText("screenNotice", message);
+  });
+
   if (handlers.sharedArea && els.sharedBanner) {
     els.sharedBanner.hidden = false;
     setText("sharedDescription", handlers.sharedArea === "own"
