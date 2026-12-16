@@ -179,11 +179,13 @@ try {
       await goMode(page, mode);
       await sample(page, `${vp.name}/${mode}/base`);
       const share = page.locator("#share summary");
+      if (mode === "Stargazer") await page.locator("#observing-toggle").click();
       await share.click();
       assert(await page.locator("#share-area").isVisible());
       await sample(page, `${vp.name}/${mode}/share-open`);
       await share.click();
       if (mode === "Stargazer") {
+        await page.locator("#observing-toggle").click();
         const tonight = page.locator("#tonight-toggle");
         await tonight.click();
         assert.equal(await tonight.getAttribute("aria-expanded"), "true");
