@@ -587,6 +587,11 @@
     .pband{display:block;height:3px}
     .pimg{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;
       background:#000}
+    /* WI-033: the 1024×1000 Venus panel includes a white separator at
+       x=1000. With contain in 16:9 it begins at 77.45% of the frame. */
+    #planet-detail-venus .pphoto{background:#000}
+    #planet-detail-venus .pimg{clip-path:inset(0 23% 0 0)}
+    #planet-detail-venus .pcap{background:var(--print-0)}
     .pcap{padding:7px 9px 8px;font-family:var(--serif);font-size:12.5px;line-height:1.45;
       color:var(--ink-mid);text-wrap:pretty}
     .pnotice{display:block;font-style:italic;font-weight:600;color:var(--scripture)}

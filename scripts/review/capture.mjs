@@ -106,7 +106,7 @@ export async function capture(url, output) {
           // Choose the second planet row so the chosen state is in the picture.
           const row = page.locator('#planets-list button[data-planet]').nth(1);
           const planet = await row.getAttribute('data-planet');
-          assert(planet, 'Planets view has no second planet row');
+          assert.equal(planet, 'Venus', 'Capture the Venus reference frame for WI-033');
           await row.click();
           assert.equal(await page.evaluate(() => localStorage.getItem('day4.lit')), planet);
           await page.waitForFunction(() => document.querySelector('#planets-list button[aria-pressed="true"] + *:not([hidden])') !== null);
