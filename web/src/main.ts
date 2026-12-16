@@ -9,6 +9,7 @@
  * offset, the lit ring, the mode, and whether the first-visit hint has done
  * its job. Nothing else is remembered.
  */
+import { midnightUp } from "./app/playback";
 import { scene, type Scene } from "./app/scene";
 import { bind, type Shell, type Stage } from "./app/shell";
 import { loadStation, saveStation, type Station } from "./app/location";
@@ -28,7 +29,7 @@ import {
 } from "./app/erroreport";
 import { drawChart } from "./ui/chart";
 import { jumpNoteStale, jumpTime, noJumpWords, stepTime, type JumpBody, type JumpContext, type JumpKind, type StepUnit } from "./app/timecontrol";
-import { parseEntry } from "./app/timeentry";
+import { parseEntry, toEntryValue } from "./app/timeentry";
 import { drawDial } from "./ui/dial";
 import { drawEarth } from "./ui/earth";
 import { drawFiducial } from "./ui/fiducial";
@@ -71,6 +72,10 @@ function moveStation(next: Station): void {
 }
 /** Time-travel offset: displayed time = real now + offset. 0 = live. */
 let offsetMillis = 0;
+let midnight = false;
+try {
+  midnight = midnightUp(localStorage.getItem("day4.top"));
+} catch { /* Storage is optional. */ }
 /** Freeze-time (DEC-051): the instant the clock is held at, or null while live.
  * A pinned instant rather than an offset, because a freeze at 23:00 must still
  * read 23:00 an hour later. It is deliberately NOT remembered across visits —
@@ -153,18 +158,28 @@ window.addEventListener("unhandledrejection", (event: PromiseRejectionEvent) => 
 
 /* ————— the shell ————— */
 const shell = bind(document, {
+  onOrientation: (value) => {
+    midnight = value;
+    try {
+      localStorage.setItem("day4.top", value ? "midnight" : "noon");
+    } catch { /* Keep the choice for this visit. */ }
+    tick();
+  },
   onStep: (unit: StepUnit, dir: 1 | -1) => {
     const state = clockAt(Date.now(), offsetMillis, frozenAt);
+    const target = stepTime(state.displayedUnixMillis, unit, dir);
+    if (!toEntryValue(target)) return false;
     const next = stepClock(
       state,
       // Step the DISPLAYED instant, so the sky moves from where it is and a
       // calendar unit keeps the wall-clock hour across a DST boundary.
-      stepTime(state.displayedUnixMillis, unit, dir),
-      (displayed) => stepTime(displayed, unit, dir),
+      target,
+      () => target,
     );
     offsetMillis = next.offsetMillis;
     frozenAt = next.frozenAt;
     tick();
+    return true;
   },
   onJump: (body: JumpBody, kind: JumpKind) => {
     // The next event of its kind after the dial's instant (DEC-057, amended
@@ -296,7 +311,7 @@ const shell = bind(document, {
     chooseChart(name);
     tick();
   },
-});
+}, midnight);
 
 /** Choose a constellation and fetch its chart if it is not already here. */
 function chooseChart(name: string): void {
@@ -344,13 +359,17 @@ function paint(s: Scene): void {
   ctx.translate(W / 2, W / 2);
 
   drawGround(ctx, R, dpr, s.light);
-  drawDial(ctx, R, dpr, s.band);
-  drawPassionHours(ctx, R, dpr, s.band);
+  const dialRotation = midnight ? Math.PI : 0;
+  ctx.rotate(dialRotation);
+  drawDial(ctx, R, dpr, s.band, midnight);
+  drawPassionHours(ctx, R, dpr, s.band, dialRotation);
+  ctx.rotate(-dialRotation);
   drawWell(ctx, R);
   drawAxis(ctx, R, dpr, s.light);
-  drawEarth(ctx, R, dpr, s.earth);
+  drawEarth(ctx, R, dpr, s.earth, dialRotation);
+  ctx.rotate(dialRotation);
   drawRete(ctx, R, dpr, s.rete);
-  drawMoon(ctx, R, dpr, s.moon);
+  drawMoon(ctx, R, dpr, s.moon, dialRotation);
   drawSun(ctx, R, dpr, s.sun);
   drawFiducial(ctx, R, dpr, s.marks);
 }

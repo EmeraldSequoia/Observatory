@@ -20,10 +20,11 @@ import { Body, Observer, SearchHourAngle, SearchRiseSet } from "astronomy-engine
 export type HorizonEventKind = "rise" | "peak" | "set";
 
 /** The bodies a jump can name: the app speaks in names, the engine in `Body`. */
-export type EventBody = "Sun" | "Mercury" | "Venus" | "Mars" | "Jupiter" | "Saturn";
+export type EventBody = "Sun" | "Moon" | "Mercury" | "Venus" | "Mars" | "Jupiter" | "Saturn";
 
 const BODIES: Readonly<Record<EventBody, Body>> = {
   Sun: Body.Sun,
+  Moon: Body.Moon,
   Mercury: Body.Mercury,
   Venus: Body.Venus,
   Mars: Body.Mars,

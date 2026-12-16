@@ -49,12 +49,7 @@ for (const engine of ENGINES) {
       const page = await context.newPage();
       page.setDefaultTimeout(15000);
       const errors = [];
-      // WebKit raises a ResizeObserver notice as an error whenever the layout
-      // moves under the stage's observer (touch.mjs meets the same one). It is
-      // not this driver's subject; any other uncaught error fails the run.
-      page.on("pageerror", (e) => {
-        if (!/^ResizeObserver loop completed with undelivered notifications/.test(e.message)) errors.push(`uncaught: ${e.message}`);
-      });
+      page.on("pageerror", (e) => errors.push(`uncaught: ${e.message}`));
       page.on("console", (m) => { if (m.type() === "error") errors.push(`console: ${m.text()}`); });
       await page.clock.setFixedTime(new Date(FIXED_TIME));
       await page.addInitScript(() => {

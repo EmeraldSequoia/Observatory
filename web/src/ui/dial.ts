@@ -116,6 +116,7 @@ export function drawDial(
   R: number,
   dpr: number,
   band: SceneBand,
+  midnight = false,
 ): void {
   const rOut = R * FACE.dialOuter;
   const rIn = R * FACE.dialInner;
@@ -219,8 +220,12 @@ export function drawDial(
     if (ink === "gold") {
       ctx.globalAlpha = 1;
       const p = pointOnCircle(a, rIn - R * 0.062);
-      ctx.fillStyle = goldLeaf(ctx, p.y - R * 0.04, p.y + R * 0.04);
-      ctx.fillText(dialNumeral(h), p.x, p.y);
+      ctx.save();
+      if (midnight) ctx.rotate(-Math.PI);
+      const y = midnight ? -p.y : p.y;
+      ctx.fillStyle = goldLeaf(ctx, y - R * 0.04, y + R * 0.04);
+      ctx.fillText(dialNumeral(h), midnight ? -p.x : p.x, y);
+      ctx.restore();
     }
   }
   ctx.globalAlpha = 1;

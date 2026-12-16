@@ -23,6 +23,7 @@ import type { Scene, SceneMovement, ScenePlanet, SceneRing, SceneRow } from "./s
 import { GLANCE_ROWS } from "./scene-consts";
 import { parseCoordinate, type Station } from "./location";
 import { MODES, stepMode, type Mode } from "./mode";
+import { orientedPoint, playback, playbackUnit } from "./playback";
 import { STEP_UNITS, type JumpBody, type JumpKind, type StepUnit } from "./timecontrol";
 import { beginDrag, hitSun, moveDrag, type DragState } from "./scrub";
 import { ENTRY_MAX, ENTRY_MIN } from "./timeentry";
@@ -47,6 +48,20 @@ export const IDS = {
   heroAt: "hero-at",
   zoneNote: "zone-note",
   passion: "passion",
+  observing: "observing",
+  observingToggle: "observing-toggle",
+  sunBearing: "sun-bearing",
+  moonBearing: "moon-bearing",
+  twilight: "twilight",
+  sunPeak: "sun-peak",
+  moonPeak: "moon-peak",
+  jumpFeedback: "jump-feedback",
+  prevYear: "prev-year",
+  nextYear: "next-year",
+  midnight: "midnight",
+  play: "play",
+  reverse: "reverse",
+  pace: "pace",
   sunRise: "rise",
   sunSet: "set",
   moonPhase: "moon",
@@ -118,7 +133,9 @@ export const IDS = {
 
 /** What the shell can tell the app about. */
 export interface ShellHandlers {
-  readonly onStep: (unit: StepUnit, dir: 1 | -1) => void;
+  /** Rotate the time scale and its pointer coordinates together. */
+  readonly onOrientation: (midnight: boolean) => void;
+  readonly onStep: (unit: StepUnit, dir: 1 | -1) => boolean;
   /** A jump (DEC-057, amended 2026-12-04): the viewer pressed the sun bay's
    * sunrise or sunset, or an open planet row's RISE, PEAK or SET, and asks
    * for that body's next event of that kind after the displayed instant. */
@@ -276,7 +293,7 @@ interface PhotoSlot {
  * Find the elements, wire the handlers, return the shell. Elements that are
  * missing are logged once and painted around. Never throws.
  */
-export function bind(doc: Document, handlers: ShellHandlers): Shell {
+export function bind(doc: Document, handlers: ShellHandlers, midnight = false): Shell {
   const win = doc.defaultView ?? window;
   const els = lookup(doc);
 
@@ -490,6 +507,7 @@ export function bind(doc: Document, handlers: ShellHandlers): Shell {
     slot.jumpNote.hidden = text === "";
   };
   const clearJumpNotes = (): void => {
+    if (els.jumpFeedback) els.jumpFeedback.hidden = true;
     for (const slot of planetSlots.values()) setNote(slot, "");
   };
   const jump = (body: JumpBody, kind: JumpKind): void => {
@@ -499,6 +517,10 @@ export function bind(doc: Document, handlers: ShellHandlers): Shell {
   const jumpNote = (planet: string, text: string): void => {
     const slot = planetSlots.get(planet);
     if (slot !== undefined) setNote(slot, text);
+    else if (els.jumpFeedback) {
+      els.jumpFeedback.textContent = text;
+      els.jumpFeedback.hidden = false;
+    }
   };
   const paintPlanets = (planets: readonly ScenePlanet[], rete: readonly SceneRing[]): void => {
     const host = els.planetsList;
@@ -606,6 +628,9 @@ export function bind(doc: Document, handlers: ShellHandlers): Shell {
     setText("heroAt", r.heroAt);
     setText("zoneNote", r.zoneNote);
     setText("passion", r.passion);
+    setText("sunBearing", r.sunBearing);
+    setText("moonBearing", r.moonBearing);
+    setText("twilight", r.twilight);
     setLine("sunRise", r.sunRise);
     setLine("sunSet", r.sunSet);
     setText("moonPhase", r.moonPhase);
@@ -709,6 +734,7 @@ export function bind(doc: Document, handlers: ShellHandlers): Shell {
           : null;
         if (next === null) return;
         e.preventDefault();
+        motion.stop();
         handlers.onMode(next);
         tabs.get(next)?.focus();
       });
@@ -795,6 +821,38 @@ export function bind(doc: Document, handlers: ShellHandlers): Shell {
   // for touches; without this the rail's pressed colour never shows on an iPhone.
   // Passive and empty: it changes no behaviour, only lets the press be seen.
   doc.addEventListener("touchstart", () => {}, { passive: true });
+  const motion = playback(win, (dir) => {
+    els.play?.setAttribute("aria-pressed", String(dir === 1));
+    els.reverse?.setAttribute("aria-pressed", String(dir === -1));
+    setText("play", dir === 1 ? "Pause" : "Play");
+    setText("reverse", dir === -1 ? "Pause" : "Reverse");
+  });
+  for (const [button, dir] of [[els.play, 1], [els.reverse, -1]] as const) {
+    button?.addEventListener("click", () => {
+      const unit = playbackUnit((els.pace as HTMLSelectElement | undefined)?.value ?? "");
+      motion.play(dir, () => handlers.onStep(unit, dir));
+    });
+  }
+  // Capture before another control changes the clock, station or view.
+  doc.addEventListener("click", (e) => {
+    if (e.target !== els.play && e.target !== els.reverse) motion.stop();
+  }, true);
+  doc.addEventListener("input", motion.stop, true);
+  dial?.addEventListener("pointerdown", motion.stop);
+  els.observingToggle?.addEventListener("click", () => {
+    if (!els.observing) return;
+    els.observing.hidden = !els.observing.hidden;
+    els.observingToggle?.setAttribute("aria-expanded", String(!els.observing.hidden));
+  });
+  const top = els.midnight as HTMLInputElement | undefined;
+  if (top) {
+    top.checked = midnight;
+    top.addEventListener("change", () => {
+      handlers.onOrientation(top.checked);
+    });
+  }
+  if (els.prevYear) motion.arrow(els.prevYear, () => handlers.onStep("year", -1));
+  if (els.nextYear) motion.arrow(els.nextYear, () => handlers.onStep("year", 1));
   if (els.steppers !== undefined) {
     for (const { unit, label } of STEP_UNITS.filter((u) => SHOWN_UNITS.has(u.unit))) {
       const cell = doc.createElement("div");
@@ -802,26 +860,29 @@ export function bind(doc: Document, handlers: ShellHandlers): Shell {
       const back = doc.createElement("button");
       back.textContent = "‹";
       back.setAttribute("aria-label", `Back one ${unit}`);
-      back.addEventListener("click", () => handlers.onStep(unit, -1));
+      motion.arrow(back, () => handlers.onStep(unit, -1));
       const name = doc.createElement("span");
       name.textContent = label;
       const fwd = doc.createElement("button");
       fwd.textContent = "›";
       fwd.setAttribute("aria-label", `Forward one ${unit}`);
-      fwd.addEventListener("click", () => handlers.onStep(unit, 1));
+      motion.arrow(fwd, () => handlers.onStep(unit, 1));
       cell.append(back, name, fwd);
       els.steppers.appendChild(cell);
     }
   }
   els.now?.addEventListener("click", () => handlers.onNow());
-  // The sun bay's two lines are the sun's jumps: the displayed day's sunrise
+  // Both bays show the displayed day's events. For example, sunrise
   // and sunset, each a button that goes to the next one after the dial's
   // instant. Their words stay the readout's; what the press does is said
   // beside them, for a reader, as the planet rows do.
-  for (const [role, kind] of [["sunRise", "rise"], ["sunSet", "set"]] as const) {
+  for (const [role, body, kind] of [
+    ["sunRise", "Sun", "rise"], ["sunSet", "Sun", "set"], ["sunPeak", "Sun", "peak"],
+    ["moonRise", "Moon", "rise"], ["moonSet", "Moon", "set"], ["moonPeak", "Moon", "peak"],
+  ] as const) {
     const el = els[role];
-    el?.setAttribute("aria-description", jumpDescription("Sun", kind));
-    el?.addEventListener("click", () => jump("Sun", kind));
+    el?.setAttribute("aria-description", jumpDescription(body, kind));
+    el?.addEventListener("click", () => jump(body, kind));
   }
 
   /* ————— freeze: hold the clock, keep the controls (DEC-051) ————— */
@@ -1067,10 +1128,11 @@ export function bind(doc: Document, handlers: ShellHandlers): Shell {
     let pressedAt = { x: 0, y: 0 };
     const point = (e: { clientX: number; clientY: number }): { x: number; y: number } => {
       const rect = dial.getBoundingClientRect();
-      return {
-        x: (e.clientX - rect.left) * DPR - W / 2,
-        y: (e.clientY - rect.top) * DPR - W / 2,
-      };
+      return orientedPoint(
+        (e.clientX - rect.left) * DPR - W / 2,
+        (e.clientY - rect.top) * DPR - W / 2,
+        top?.checked ?? midnight,
+      );
     };
     const overSun = (p: { x: number; y: number }): boolean =>
       lastScene !== null && hitSun(p.x, p.y, lastScene.sun.hours, R);
@@ -1185,7 +1247,9 @@ export function bind(doc: Document, handlers: ShellHandlers): Shell {
       const h = Math.round(stage.getBoundingClientRect().height);
       if (h === lastH) return; // ignore the resize we just caused ourselves
       lastH = h;
-      handlers.onResize();
+      // Fitting the dial can resize the observed stage. Defer that write until
+      // WebKit has delivered this frame's layout notifications.
+      win.requestAnimationFrame(() => handlers.onResize());
     }).observe(stage);
   }
 

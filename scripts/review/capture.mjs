@@ -77,6 +77,9 @@ export async function capture(url, output) {
         if (state === 'month') {
           await page.getByRole('button', { name: 'Forward one month', exact: true }).click();
           await page.waitForFunction(() => document.querySelector('#when')?.textContent?.includes('Oct '));
+          await page.locator('#observing-toggle').click();
+          await page.locator('#midnight').check();
+          await page.locator('#twilight').waitFor({ state: 'visible' });
         } else if (state === 'tonight') {
           await page.locator('#tonight-toggle').click();
           await page.waitForFunction(() => document.querySelector('#tonight-toggle')?.getAttribute('aria-expanded') === 'true');
@@ -124,7 +127,7 @@ export async function capture(url, output) {
           assert.notDeepEqual(afterCanvas, beforeCanvas, `${state} did not change the rendered canvases`);
         }
         // Clicking scrolls controls into view, so every state is framed from the top
-        // of the page, with one exception. On the phone the header, dial and time
+        // of the page, with two exceptions. On the phone the header, dial and time
         // rail fill the 844 px viewport and the whole TONIGHT section starts below
         // it, so a top-of-page frame of the tonight state repeats phone-loaded.png
         // and shows none of the ledger it opened. That one frame starts at the
@@ -136,8 +139,12 @@ export async function capture(url, output) {
           window.scrollTo({ left: 0, top: Math.round(top), behavior: 'instant' });
         }, ledgerFrame);
         await settle(page);
-        // Leave the month frame at the top to show its date. The tablet has
-        // room for the dial and an open city search together.
+        // Keep the whole rotated dial in frame (DEC-062).
+        if (state === 'month') {
+          await page.locator('#when').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+          await settle(page);
+        }
+        // The tablet has room for the dial and an open city search together.
         if (state === 'loaded' && viewport.name === 'tablet') {
           await page.locator('#station').click();
           await page.locator('#city-in').fill('tokyo');

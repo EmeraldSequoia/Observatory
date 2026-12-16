@@ -182,12 +182,11 @@ describe("the date and time, and the controls that set them (REQ-017, DEC-057)",
     expect(sun).not.toBeNull();
     expect(moon).not.toBeNull();
     // The same two classes, in the same order: `.v` then `.s`.
-    // (The sun's two also carry `jump`: they are its jumps, DEC-057 amended
-    // 2026-12-04. The moon's size and ink come from `.v` and `.s` alone.)
+    // Both bays now jump to the next event.
     expect(tag("rise")).toMatch(/class="v[ "]/);
-    expect(tag("moon-rise")).toContain('class="v"');
+    expect(tag("moon-rise")).toContain('class="v jump"');
     expect(tag("set")).toMatch(/class="s[ "]/);
-    expect(tag("moon-set")).toContain('class="s"');
+    expect(tag("moon-set")).toContain('class="s jump"');
     expect(indexHtml).not.toContain('id="moon-times"');
   });
 
@@ -259,7 +258,7 @@ describe("the rail's controls look pressable and show a press (DEC-053, DEC-057)
   it("gives every rail control a pressed state, in colour alone", () => {
     const active = rules().filter(([s]) => s.includes(":active"));
     const selectors = active.map(([s]) => s).join(" , ");
-    for (const control of [".cell button", ".jump", "#now", "#freeze", "#time-toggle"]) {
+    for (const control of [".cell button", ".jump", "#now", "#freeze", "#time-toggle", "#observing-toggle"]) {
       expect(selectors, `${control} has no :active rule`).toContain(control);
     }
     // Nothing grows, shrinks or slides under a finger, with or without reduced
@@ -292,8 +291,8 @@ describe("the rail's controls look pressable and show a press (DEC-053, DEC-057)
 
   it("keeps the gold focus ring on every rail control, inside the cells the words fill", () => {
     const focus = rules().filter(([s]) => s.includes(":focus-visible")).map(([s]) => s).join(" , ");
-    for (const control of ["#now", "#freeze", "#time-toggle"]) expect(focus).toContain(control);
-    expect(exact(":is(#now,#freeze,#time-toggle):focus-visible")).toMatch(/outline-offset\s*:\s*-\d/);
+    for (const control of ["#now", "#freeze", "#time-toggle", "#observing-toggle"]) expect(focus).toContain(control);
+    expect(exact(":is(#now,#freeze,#time-toggle,#observing-toggle):focus-visible")).toMatch(/outline-offset\s*:\s*-\d/);
   });
 });
 

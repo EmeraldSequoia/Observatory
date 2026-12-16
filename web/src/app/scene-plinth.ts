@@ -21,6 +21,7 @@ import { planetSeason } from "../engine/season";
 import { activeZone, civil, civilDayKey } from "../engine/civil";
 import { localHoursOfDay, RING_ORDER, ringFraction } from "../ui/clockface";
 import { PLANET_COLORS } from "../ui/theme";
+import { twilight } from "../engine/twilight";
 import { fmt12, fmt12c } from "./clock12";
 import { stationClock } from "./clockzone";
 import { coordinateName } from "./cities";
@@ -68,6 +69,24 @@ const dayKey = (r: SceneRequest): string =>
   `${civilDayKey(r.displayedUnixMillis)}|${stationKey(r)}`;
 
 /* ————————————————————————————— the sun's day ————————————————————————————— */
+
+let twilightKey = "";
+let twilightLine = "";
+function astronomicalLight(r: SceneRequest): string {
+  const key = dayKey(r);
+  if (key !== twilightKey) {
+    const { dawn, dusk } = twilight(r.displayedUnixMillis, r.station.lat, r.station.lon);
+    twilightLine = `Dawn ${dawn === null ? "—" : fmt12(dawn)} · Dusk ${dusk === null ? "—" : fmt12(dusk)}`;
+    twilightKey = key;
+  }
+  return twilightLine;
+}
+
+export function bearing(body: { altitudeDeg: number; azimuthDeg: number }): string {
+  const height = Math.abs(Math.round(body.altitudeDeg));
+  const side = body.altitudeDeg < 0 ? "below" : "up";
+  return `${height}° ${side}, ${compassPoint(body.azimuthDeg)} · az ${Math.round(body.azimuthDeg) % 360}°`;
+}
 
 let sunDayKey = "";
 let sunToday: { riseUnixMillis: number | null; setUnixMillis: number | null } =
@@ -235,6 +254,7 @@ function moonLines(r: SceneRequest): { readonly rise: string; readonly set: stri
 
 const BLANK_READOUTS: SceneReadouts = {
   verse: "", verseRef: "", when: "", heroKind: "", heroValue: "", heroAt: "", zoneNote: "",
+  sunBearing: "", moonBearing: "", twilight: "",
   sunRise: "", sunSet: "", moonPhase: "", moonRise: "", moonSet: "", station: "", stationLabel: "", clock: "", zone: "",
   entryValue: "", passion: "", ringEcho: "",
 };
@@ -271,8 +291,8 @@ export function sceneReadouts(input: PlinthInput): SceneReadouts {
     const stationName = r.stationName ?? coords;
 
     const sd = sunDayNow(r);
-    const sunRise = sd.riseUnixMillis === null ? "—" : `↑${fmt12(sd.riseUnixMillis)}`;
-    const sunSet = sd.setUnixMillis === null ? "" : `↓${fmt12(sd.setUnixMillis)}`;
+    const sunRise = sd.riseUnixMillis === null ? "no sunrise today" : `↑${fmt12(sd.riseUnixMillis)}`;
+    const sunSet = sd.setUnixMillis === null ? "no sunset today" : `↓${fmt12(sd.setUnixMillis)}`;
     const moon = moonLines(r);
 
     // The sixth hour to the ninth, counted from sunrise as Scripture counts
@@ -288,6 +308,7 @@ export function sceneReadouts(input: PlinthInput): SceneReadouts {
       heroValue,
       heroAt,
       zoneNote,
+      sunBearing: bearing(s.sun), moonBearing: bearing(s.moon), twilight: astronomicalLight(r),
       sunRise,
       sunSet,
       // The phase by name; the age lives in the spoken transcript.
@@ -552,7 +573,7 @@ export function scenePlanets(input: PlinthInput): readonly ScenePlanet[] {
           set: day?.setUnixMillis == null ? "—" : dayTagged("↓", day.setUnixMillis, t),
           // Where to look, only when there is somewhere to look; the
           // visibility sentence says "below the horizon" once, not twice.
-          where: p.upNow ? `${Math.round(p.altitudeDeg)}° up, ${compassPoint(p.azimuthDeg)}` : "",
+          where: p.upNow ? bearing(p) : "",
           visibility: visibilityLine(p, r, s.sun.altitudeDeg, s.sun.nextSetUnixMillis),
           arcNote: arcNoteFor(p, day, r),
         };

@@ -164,6 +164,10 @@ export interface SceneReadouts {
    * picked city (DEC-060), "readouts on Tokyo time (Asia/Tokyo) — 15h ahead
    * of this device" when that clock is not the device's; else "". */
   readonly zoneNote: string;
+  /** Observing details at the displayed instant and on its local calendar date. */
+  readonly sunBearing: string;
+  readonly moonBearing: string;
+  readonly twilight: string;
   readonly sunRise: string;
   readonly sunSet: string;
   readonly moonPhase: string;
