@@ -23,7 +23,7 @@ import type { Scene, SceneMovement, ScenePlanet, SceneRing, SceneRow } from "./s
 import { GLANCE_ROWS } from "./scene-consts";
 import { parseCoordinate, type Station } from "./location";
 import { MODES, stepMode, type Mode } from "./mode";
-import { STEP_UNITS, type StepUnit } from "./timecontrol";
+import { STEP_UNITS, type JumpBody, type JumpKind, type StepUnit } from "./timecontrol";
 import { beginDrag, hitSun, moveDrag, type DragState } from "./scrub";
 import { ENTRY_MAX, ENTRY_MIN } from "./timeentry";
 import { isTap, ringAt } from "./ringtap";
@@ -117,6 +117,10 @@ export const IDS = {
 /** What the shell can tell the app about. */
 export interface ShellHandlers {
   readonly onStep: (unit: StepUnit, dir: 1 | -1) => void;
+  /** A jump (DEC-057, amended 2026-12-04): the viewer pressed the sun bay's
+   * sunrise or sunset, or an open planet row's RISE, PEAK or SET, and asks
+   * for that body's next event of that kind after the displayed instant. */
+  readonly onJump: (body: JumpBody, kind: JumpKind) => void;
   readonly onNow: () => void;
   /** Freeze-time (DEC-051): hold the clock where it is, or release it. */
   readonly onFreeze: () => void;
@@ -181,6 +185,11 @@ export interface Shell {
   showStation(station: Station): void;
   /** Show a one-line status under the station entry; "" clears it. */
   stationStatus(text: string): void;
+  /** A jump that found nothing to go to: its words under the planet's times,
+   * where it was pressed; "" clears it. The sun always finds its event. */
+  jumpNote(planet: string, text: string): void;
+  /** Clear every planet's jump note: what it answered has changed. */
+  clearJumpNotes(): void;
   /** Show one view and mark its tab; the others are hidden, not removed. */
   showMode(mode: Mode): void;
   /** A one-line note under the chart's words ("loading chart…"); "" clears it. */
@@ -222,6 +231,8 @@ interface PlanetSlot {
   readonly rise: HTMLElement;
   readonly peak: HTMLElement;
   readonly set: HTMLElement;
+  /** Under the times: why a jump went nowhere, else empty and hidden. */
+  readonly jumpNote: HTMLElement;
   readonly where: HTMLElement;
   readonly visibility: HTMLElement;
   readonly arcNote: HTMLElement;
@@ -455,13 +466,31 @@ export function bind(doc: Document, handlers: ShellHandlers): Shell {
 
   /* ————— the Planets view: five rows, built once, each a real button ————— */
   const planetSlots = new Map<string, PlanetSlot>();
+  /* ————— jumps (DEC-057, amended 2026-12-04) —————
+     A press clears any earlier "does not rise" note first, so a note always
+     answers the press just made and never an older one. */
+  const setNote = (slot: PlanetSlot, text: string): void => {
+    slot.jumpNote.textContent = text;
+    slot.jumpNote.hidden = text === "";
+  };
+  const clearJumpNotes = (): void => {
+    for (const slot of planetSlots.values()) setNote(slot, "");
+  };
+  const jump = (body: JumpBody, kind: JumpKind): void => {
+    clearJumpNotes();
+    handlers.onJump(body, kind);
+  };
+  const jumpNote = (planet: string, text: string): void => {
+    const slot = planetSlots.get(planet);
+    if (slot !== undefined) setNote(slot, text);
+  };
   const paintPlanets = (planets: readonly ScenePlanet[], rete: readonly SceneRing[]): void => {
     const host = els.planetsList;
     if (host === undefined) return;
     for (const p of planets) {
       let slot = planetSlots.get(p.name);
       if (slot === undefined) {
-        const built = planetRow(doc, p.name);
+        const built = planetRow(doc, p.name, jump);
         built.button.addEventListener("click", () => toggleLit(p.name, built.button.classList.contains("chosen")));
         host.appendChild(built.root);
         planetSlots.set(p.name, built);
@@ -477,6 +506,8 @@ export function bind(doc: Document, handlers: ShellHandlers): Shell {
       slot.label.textContent = p.name;
       renderLine(slot.line, p.line);
       slot.detail.hidden = !p.lit;
+      // A closed row forgets why its last jump went nowhere.
+      if (!p.lit) setNote(slot, "");
       // The RISE / PEAK / SET keys beside these already say the word, so the
       // glyphs here are hidden from a reader rather than spoken twice.
       renderLine(slot.rise, p.rise, false);
@@ -762,6 +793,15 @@ export function bind(doc: Document, handlers: ShellHandlers): Shell {
     }
   }
   els.now?.addEventListener("click", () => handlers.onNow());
+  // The sun bay's two lines are the sun's jumps: the displayed day's sunrise
+  // and sunset, each a button that goes to the next one after the dial's
+  // instant. Their words stay the readout's; what the press does is said
+  // beside them, for a reader, as the planet rows do.
+  for (const [role, kind] of [["sunRise", "rise"], ["sunSet", "set"]] as const) {
+    const el = els[role];
+    el?.setAttribute("aria-description", jumpDescription("Sun", kind));
+    el?.addEventListener("click", () => jump("Sun", kind));
+  }
 
   /* ————— freeze: hold the clock, keep the controls (DEC-051) ————— */
   els.freeze?.addEventListener("click", () => handlers.onFreeze());
@@ -1018,7 +1058,7 @@ export function bind(doc: Document, handlers: ShellHandlers): Shell {
     }).observe(stage);
   }
 
-  return { fit, paint, isFoldOpen, showStation, stationStatus, showMode, showFrozen, showTrouble, showReport, reportCopied, chartStatus, showHint };
+  return { fit, paint, isFoldOpen, showStation, stationStatus, jumpNote, clearJumpNotes, showMode, showFrozen, showTrouble, showReport, reportCopied, chartStatus, showHint };
 }
 
 /* ————— element lookup and row builders ————— */
@@ -1169,7 +1209,17 @@ function keyButton(doc: Document, name: string): KeySlot {
 }
 
 /** A row of the Planets view: the button, and the details that open under it. */
-function planetRow(doc: Document, name: string): PlanetSlot {
+/** What a jump does, for a screen reader: the button's own words are the
+ * displayed day's time, so the press's meaning is said beside them, as the
+ * planet rows say what lighting a ring does (DEC-053). */
+export function jumpDescription(body: string, kind: JumpKind): string {
+  const event =
+    body === "Sun" ? (kind === "rise" ? "sunrise" : kind === "set" ? "sunset" : "noon")
+    : `${body}'s ${kind === "rise" ? "rise" : kind === "set" ? "set" : "peak"}`;
+  return `Moves the dial to the next ${event}`;
+}
+
+function planetRow(doc: Document, name: string, onJump: (body: JumpBody, kind: JumpKind) => void): PlanetSlot {
   const root = doc.createElement("div");
   root.className = "prow";
   const b = planetButton(doc);
@@ -1185,31 +1235,42 @@ function planetRow(doc: Document, name: string): PlanetSlot {
 
   const times = doc.createElement("div");
   times.className = "ptimes";
-  const cell = (k: string): HTMLElement => {
-    const wrap = doc.createElement("span");
+  // Each time is the button for its jump (DEC-057, amended 2026-12-04): the
+  // key word and the displayed day's time, in a keyed chip like the rail's
+  // arrows, and a press goes to the planet's next event of that kind.
+  const cell = (k: string, kind: JumpKind): HTMLElement => {
+    const wrap = doc.createElement("button");
+    wrap.className = "jump";
+    wrap.dataset["jump"] = kind;
+    wrap.setAttribute("aria-description", jumpDescription(name, kind));
     const key = doc.createElement("em");
     key.textContent = k;
     const val = doc.createElement("b");
     wrap.append(key, val);
+    wrap.addEventListener("click", () => onJump(name as JumpBody, kind));
     times.append(wrap);
     return val;
   };
-  const rise = cell("RISE");
-  const peak = cell("PEAK");
-  const set = cell("SET");
+  const rise = cell("RISE", "rise");
+  const peak = cell("PEAK", "peak");
+  const set = cell("SET", "set");
+  const jumpNote = doc.createElement("p");
+  jumpNote.className = "jumpnote";
+  jumpNote.setAttribute("role", "status");
+  jumpNote.hidden = true;
   const where = doc.createElement("div");
   where.className = "pwhere";
   const visibility = doc.createElement("p");
   visibility.className = "pvis";
   const arcNote = doc.createElement("p");
   arcNote.className = "parc";
-  detail.append(times, where, visibility, arcNote);
+  detail.append(times, jumpNote, where, visibility, arcNote);
   const photo = planetPhoto(doc, name);
   if (photo !== null) detail.append(photo.figure);
   root.append(b.button, detail);
   return {
     root, button: b.button, swatch: b.swatch, label: b.label, line: b.line,
-    detail, rise, peak, set, where, visibility, arcNote, photo,
+    detail, rise, peak, set, jumpNote, where, visibility, arcNote, photo,
   };
 }
 

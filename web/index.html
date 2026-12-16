@@ -323,10 +323,10 @@
        the feedback is colour alone with or without reduced motion (DEC-055:
        nothing on this page moves on its own). Listed by id so it outranks each
        word's own :hover and armed colours while the finger is down. */
-    .cell button:active,
+    .cell button:active,.jump:active,
     :is(#now,#freeze,#time-toggle):active{background:rgba(231,190,90,.16);
       color:var(--scripture)}
-    .cell button:active{border-color:var(--gold-soft)}
+    .cell button:active,.jump:active{border-color:var(--gold-soft)}
     /* The page's gold ring (below) sits outside a control; the words fill
        their cells edge to edge, so their ring is drawn inside instead, where
        a neighbour cannot cover it. */
@@ -522,9 +522,29 @@
     .prow.is-up .n{color:var(--scripture)}
     .prow.chosen .n{color:var(--sunlight)!important}
     .prow.chosen .d{color:var(--scripture)}
+    /* The jumps (DEC-057, amended 2026-12-04). The sun bay's two lines and an
+       open planet's RISE, PEAK and SET are the readouts they always were and
+       the buttons that go to the next such event, so no control is added and
+       no band (DEC-026). They read as buttons the way the rail's arrows do: a
+       keyed hairline chip, decoration only, the text keeping its own ink and
+       size. The sun's two are 32px tall, as the station editor's fields are:
+       they share a bay row with the moon's three lines, and 44 each would
+       grow the plinth on every phone (touch.mjs names the floor). A planet's
+       three are full 44px targets, since that list scrolls. */
+    .jump{display:block;width:100%;text-align:left;font:inherit;cursor:pointer;
+      background:transparent;border:1px solid var(--hair);border-radius:6px}
+    .jump:hover{border-color:var(--ink-mid)}
+    .bay .jump{min-height:32px;padding:0 6px;margin-left:-7px;width:calc(100% + 7px)}
+    .bay .v.jump{margin-top:3px}
+    .bay .s.jump{margin-top:3px}
+    .ptimes .jump{display:inline-flex;align-items:center;width:auto;min-height:44px;
+      min-width:44px;padding:0 10px;color:var(--ink-hi)}
+    .jumpnote{font-family:var(--serif);font-style:italic;font-weight:600;font-size:15px;
+      line-height:1.4;color:var(--scripture);margin-top:6px;max-width:52ch}
+    .jumpnote[hidden]{display:none}
     .pdetail{padding:0 2px 12px 23px}
     .pdetail[hidden]{display:none}
-    .ptimes{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:13px;color:var(--ink-hi);
+    .ptimes{display:flex;flex-wrap:wrap;gap:6px 8px;margin-left:-10px;font-size:13px;color:var(--ink-hi);
       font-variant-numeric:tabular-nums}
     .ptimes em{font-family:var(--caps);font-style:normal;font-weight:700;font-size:11px;
       letter-spacing:.22em;color:var(--ink-mid);margin-right:7px}
@@ -780,8 +800,11 @@
       <div class="bays">
         <div class="bay">
           <div class="k">SUN</div>
-          <div class="v" id="rise">—</div>
-          <div class="s" id="set"></div>
+          <!-- The sun's jumps (DEC-057, amended 2026-12-04): each line is the
+               displayed day's sunrise or sunset, and a button that goes to
+               the next one. -->
+          <button class="v jump" id="rise" data-jump="rise">—</button>
+          <button class="s jump" id="set" data-jump="set"></button>
         </div>
         <div class="bay">
           <!-- The moon's rise and set in the sun's own shape (REQ-017); the

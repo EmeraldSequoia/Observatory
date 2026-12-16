@@ -97,6 +97,8 @@ const EXPECTED = [
   "station", "Latitude", "Longitude", "set-station", "locate",
   ...["second", "minute", "hour", "day", "phase", "month"].flatMap((unit) => [`Back one ${unit}`, `Forward one ${unit}`]),
   "Return to the present", "Hold the clock where it is",
+  // The sun bay's sunrise and sunset, each its jump (DEC-057, amended 2026-12-04).
+  "rise", "set",
   // SET TIME and the date-and-time field it opens (DEC-057).
   "time-toggle", "time-input",
   "tonight-toggle",
@@ -108,6 +110,8 @@ const isKey = (c) => c.classes.includes("kbtn");
 /** Where the plinth has no 44px to give, the floor each control must still
  *  reach, and why (DEC-053 names these as the documented exceptions).
  *  Everything not listed here must reach THUMB both ways. */
+/** An open planet's RISE, PEAK or SET: a jump that is not the sun bay's (DEC-057, amended 2026-12-04). */
+const isPlanetJump = (c) => c.classes.includes("jump") && c.id !== "rise" && c.id !== "set";
 const FLOORS = [
   { match: (c) => c.cell !== null, width: (c) => Math.max(STEPPER, Math.floor(c.cell / 2) - 1), height: THUMB,
     why: `a stepper owns its half of a cell, never under ${STEPPER}px, and the rail has no width to spare on a phone` },
@@ -115,10 +119,14 @@ const FLOORS = [
     why: "the rail's buttons fill their cells above and the planets' own rows are directly below; the slop takes the ledger's padding and no more" },
   { match: (c) => c.id === "set-station" || c.id === "locate", width: 40, height: 34,
     why: "the station editor shares a bay with the moon's readout; 44px here would move the rail every time it opens" },
+  { match: (c) => c.id === "rise" || c.id === "set", width: THUMB, height: 32,
+    why: "the sun's jumps are its bay's two lines (DEC-057, amended 2026-12-04), beside the moon's three; 44px each would grow the plinth on every phone" },
   { match: (c) => c.id === "time-input", width: THUMB, height: THUMB,
     why: "the date-and-time field is a full thumb target (DEC-057)" },
   { match: (c) => c.tag === "input", width: THUMB, height: 32,
     why: "the station editor's fields are 32px tall and 4px apart, for the same reason as its buttons" },
+  { match: isPlanetJump, width: THUMB, height: THUMB,
+    why: "an open planet's RISE, PEAK and SET jumps are full thumb targets: the Planets list scrolls" },
   { match: (c) => c.classes.includes("pbtn"), width: THUMB, height: THUMB,
     why: "five rows in the Planets view, each a full thumb target" },
   { match: isRow, width: THUMB, height: 32,
@@ -317,7 +325,7 @@ const checkText = (vp, view, texts, pageWidth, width) => {
 
 /** Hit boxes for one view: every control reaches its floor, none steals. */
 const checkTargets = (vp, view, controls, expected) => {
-  const named = controls.filter((c) => !isRow(c) && !isSkyRow(c) && !isKey(c)).map((c) => c.label);
+  const named = controls.filter((c) => !isRow(c) && !isSkyRow(c) && !isKey(c) && !isPlanetJump(c)).map((c) => c.label);
   const missing = expected.filter((name) => !named.includes(name));
   assert.deepEqual(missing, [], `${vp} ${view}: controls missing: ${missing.join(", ")}`);
   const unlisted = named.filter((name) => !expected.includes(name));
@@ -481,6 +489,7 @@ try {
     const planets = await measure(page);
     checkTargets(vp.name, "Planets", planets.controls, TABS);
     assert(planets.controls.filter((c) => c.classes.includes("pbtn")).length === 5, `${vp.name}: five planet rows`);
+    assert(planets.controls.filter(isPlanetJump).length === 3, `${vp.name}: the open row's RISE, PEAK and SET jumps`);
     checkText(vp.name, "Planets", planets.texts, planets.pageWidth, vp.width);
     if (!vp.isMobile) {
       assert(planets.dialWidth >= DIAL_FLOOR,

@@ -24,7 +24,7 @@ import {
   readBuild,
 } from "./app/erroreport";
 import { drawChart } from "./ui/chart";
-import { stepTime, type StepUnit } from "./app/timecontrol";
+import { jumpNoteStale, jumpTime, noJumpWords, stepTime, type JumpBody, type JumpContext, type JumpKind, type StepUnit } from "./app/timecontrol";
 import { parseEntry } from "./app/timeentry";
 import { drawDial } from "./ui/dial";
 import { drawEarth } from "./ui/earth";
@@ -47,6 +47,10 @@ let offsetMillis = 0;
  * unlike the station or the mode, a stale freeze would open on a stopped sky
  * with nothing explaining why. */
 let frozenAt: number | null = null;
+/** What the showing "does not rise" note was true of, or null when none shows.
+ * A note outlives neither its station nor its displayed instant (DEC-038). */
+let notedFor: JumpContext | null = null;
+const jumpContext = (): JumpContext => ({ lat: station.lat, lon: station.lon, offsetMillis, frozenAt });
 
 const LIT_KEY = "day4.lit";
 /** The one ring lit on the rete, remembered across visits; Saturn to begin. */
@@ -128,6 +132,22 @@ const shell = bind(document, {
       stepTime(state.displayedUnixMillis, unit, dir),
       (displayed) => stepTime(displayed, unit, dir),
     );
+    offsetMillis = next.offsetMillis;
+    frozenAt = next.frozenAt;
+    tick();
+  },
+  onJump: (body: JumpBody, kind: JumpKind) => {
+    // The next event of its kind after the dial's instant (DEC-057, amended
+    // 2026-12-04). Live, the jump becomes travel; held, it moves the pin, as
+    // a step does (DEC-051).
+    const state = clockAt(Date.now(), offsetMillis, frozenAt);
+    const target = jumpTime(state.displayedUnixMillis, body, kind, station.lat, station.lon);
+    if (target === null) {
+      shell.jumpNote(body, noJumpWords(body, kind));
+      notedFor = jumpContext();
+      return;
+    }
+    const next = stepClock(state, target, () => target);
     offsetMillis = next.offsetMillis;
     frozenAt = next.frozenAt;
     tick();
@@ -318,6 +338,10 @@ function currentScene(): Scene {
 
 /* ————— one tick: compute, paint, bind ————— */
 function tick(): void {
+  if (jumpNoteStale(notedFor, jumpContext())) {
+    shell.clearJumpNotes();
+    notedFor = null;
+  }
   const s = currentScene();
   paint(s);
   paintChart();

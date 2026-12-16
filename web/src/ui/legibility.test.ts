@@ -182,9 +182,11 @@ describe("the date and time, and the controls that set them (REQ-017, DEC-057)",
     expect(sun).not.toBeNull();
     expect(moon).not.toBeNull();
     // The same two classes, in the same order: `.v` then `.s`.
-    expect(tag("rise")).toContain('class="v"');
+    // (The sun's two also carry `jump`: they are its jumps, DEC-057 amended
+    // 2026-12-04. The moon's size and ink come from `.v` and `.s` alone.)
+    expect(tag("rise")).toMatch(/class="v[ "]/);
     expect(tag("moon-rise")).toContain('class="v"');
-    expect(tag("set")).toContain('class="s"');
+    expect(tag("set")).toMatch(/class="s[ "]/);
     expect(tag("moon-set")).toContain('class="s"');
     expect(indexHtml).not.toContain('id="moon-times"');
   });
@@ -257,7 +259,7 @@ describe("the rail's controls look pressable and show a press (DEC-053, DEC-057)
   it("gives every rail control a pressed state, in colour alone", () => {
     const active = rules().filter(([s]) => s.includes(":active"));
     const selectors = active.map(([s]) => s).join(" , ");
-    for (const control of [".cell button", "#now", "#freeze", "#time-toggle"]) {
+    for (const control of [".cell button", ".jump", "#now", "#freeze", "#time-toggle"]) {
       expect(selectors, `${control} has no :active rule`).toContain(control);
     }
     // Nothing grows, shrinks or slides under a finger, with or without reduced
@@ -266,6 +268,26 @@ describe("the rail's controls look pressable and show a press (DEC-053, DEC-057)
       expect(body, `${s} moves`).not.toMatch(/transform|transition|animation|translate|scale/);
     }
     expect(css()).not.toMatch(/transition\s*:/);
+  });
+
+  it("makes the sun bay's two lines its jumps, real buttons that keep the readout's words", () => {
+    // DEC-057, amended 2026-12-04: the readout is the control (DEC-026: no
+    // new band). A <button> keeps the page's gold focus ring and a reader's
+    // "button"; the chip says "press here" to an eye, as the arrows' does.
+    expect(/<button[^>]*id="rise"/.test(indexHtml)).toBe(true);
+    expect(/<button[^>]*id="set"/.test(indexHtml)).toBe(true);
+    const chip = exact(".jump");
+    expect(chip).toMatch(/border\s*:\s*1px solid var\(--hair\)/);
+    // The sun's lines share a bay row with the moon's three: 32px, named in
+    // touch.mjs FLOORS; a planet's three are full thumb targets.
+    expect(exact(".bay .jump")).toMatch(/min-height\s*:\s*32px/);
+    expect(exact(".ptimes .jump")).toMatch(/min-height\s*:\s*44px/);
+    expect(exact(".ptimes .jump")).toMatch(/min-width\s*:\s*44px/);
+  });
+
+  it("says why a planet's jump went nowhere in the detail's own 15px serif, and takes no room otherwise", () => {
+    expect(exact(".jumpnote")).toMatch(/font-size\s*:\s*15px/);
+    expect(exact(".jumpnote[hidden]")).toMatch(/display\s*:\s*none/);
   });
 
   it("keeps the gold focus ring on every rail control, inside the cells the words fill", () => {

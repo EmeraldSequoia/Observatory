@@ -49,9 +49,9 @@ const rowState = (page, name) => rowButton(page, name).evaluate((b) => ({
   tag: b.tagName,
 }));
 const detail = (page, name) => page.locator(`#planet-detail-${name.toLowerCase()}`).evaluate((d) => ({
-  rise: d.querySelector(".ptimes span:nth-child(1) b").textContent,
-  peak: d.querySelector(".ptimes span:nth-child(2) b").textContent,
-  set: d.querySelector(".ptimes span:nth-child(3) b").textContent,
+  rise: d.querySelector(".ptimes > :nth-child(1) b").textContent,
+  peak: d.querySelector(".ptimes > :nth-child(2) b").textContent,
+  set: d.querySelector(".ptimes > :nth-child(3) b").textContent,
   where: d.querySelector(".pwhere").textContent,
   visibility: d.querySelector(".pvis").textContent,
   arcNote: d.querySelector(".parc").textContent,
@@ -161,7 +161,7 @@ try {
     await page.getByRole("tab", { name: "Planets", exact: true }).click();
     await page.locator("#view-planets").waitFor({ state: "visible" });
     assert.equal(await page.locator("#stage").isVisible(), true, "the dial stays with the Planets view");
-    const names = await page.locator("#planets-list .prow button").evaluateAll((bs) => bs.map((b) => b.dataset.planet));
+    const names = await page.locator("#planets-list .prow button.pbtn").evaluateAll((bs) => bs.map((b) => b.dataset.planet));
     assert.deepEqual(names, RING_ORDER, "five rows, ring order");
     // The lit ring was released above, so no row is open: entering the view
     // asks for nothing. Each photo is fetched the first time its row opens.
@@ -233,9 +233,14 @@ try {
       await page.keyboard.press("Tab");
       assert.equal(await page.evaluate(() => document.activeElement?.dataset.planet), expected, `Tab reaches ${expected}`);
     }
-    // The open row's credit link is the one new tab stop (WI-033): it follows its own row.
+    // The open row's stops follow its own row: its RISE, PEAK and SET jumps
+    // (DEC-057, amended 2026-12-04), then its credit link (WI-033).
+    for (const kind of ["rise", "peak", "set"]) {
+      await page.keyboard.press("Tab");
+      assert.equal(await page.evaluate(() => document.activeElement?.dataset.jump), kind, `Tab from the open row reaches its ${kind} jump`);
+    }
     await page.keyboard.press("Tab");
-    assert.equal(await page.evaluate(() => document.activeElement?.className), "pcredit", "Tab from the open row reaches its credit link");
+    assert.equal(await page.evaluate(() => document.activeElement?.className), "pcredit", "Tab from the open row's jumps reaches its credit link");
     assert.equal(await page.evaluate(() => document.activeElement?.closest(".pdetail")?.id), "planet-detail-saturn");
 
     /* ————— A polar station: rows survive missing rings ————— */
