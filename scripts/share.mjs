@@ -30,7 +30,13 @@ for (const engine of [chromium, webkit]) {
       const el = selector => page.locator(selector);
       const tab = name => page.getByRole("tab", { name, exact: true }).click();
       assert(await el("#share").isHidden(), "resting Stargazer must not have a Share band");
-      if (width > 720) assert.equal(await page.evaluate(() => getComputedStyle(document.body).overflowY), "hidden");
+      if (width >= 1024 && width > height) {
+        assert.equal(await el("#stage").evaluate(e => getComputedStyle(e).position), "sticky");
+        assert.equal(await el("#view-options").isHidden(), true);
+      } else if (width > 720) {
+        assert(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight &&
+          document.body.scrollHeight <= innerHeight), "resting portrait tablet should fit without scrolling");
+      }
       await el("#observing-toggle").click();
       await el("#share summary").click();
       await el("#share-copy").click();
