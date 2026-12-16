@@ -156,6 +156,9 @@ export async function capture(url, output) {
         }
         if (state === 'loaded' && viewport.name === 'tablet') {
           await page.locator('#observing-toggle').click();
+          const rail = await page.locator('.rail-acts').boundingBox();
+          const lastStep = await page.locator('.cell').last().boundingBox();
+          assert(rail.y >= lastStep.y + lastStep.height - 1, 'Tablet clock actions crowd the step labels');
           await page.locator('#orbit-open').click();
           await page.locator('#orbit-list li').nth(7).waitFor();
           await page.locator('#orbit-close').click();

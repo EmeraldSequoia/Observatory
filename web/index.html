@@ -717,6 +717,23 @@
        between each chip and its unit's name; at 320 (96px) and on a tablet's
        one row (about 90px) MONTH needs all of it, so they stay flush. */
     @media (min-width:360px) and (max-width:720px){.cell{gap:6px}}
+    @media screen and (min-width:721px){
+      .cell{flex:1 1 16%;gap:6px}
+      .rail-acts{flex:1 1 100%;border-top:1px solid var(--hair-soft);min-height:45px}
+      #now,#freeze,#time-toggle{flex:1 1 0}
+    }
+    @media screen and (min-width:1024px) and (orientation:landscape){
+      html[data-mode="day4"] body{overflow:visible}
+      html[data-mode="day4"] main{display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);
+        max-width:1480px;width:100%;margin:0 auto;align-items:start;align-content:start}
+      html[data-mode="day4"] .view-tools{grid-column:1/-1}
+      html[data-mode="day4"] #stage{position:sticky;top:0;height:min(44vw,95dvh);min-height:344px;
+        padding:12px;grid-column:1}
+      #view-day4 .plinth{grid-column:2;min-width:0;padding-left:8px}
+      #view-day4 .plinth::before{width:100%;top:0;background:var(--print-0)}
+      #view-day4 .cell{flex:1 1 30%}
+      #view-day4 .cell:nth-child(n+4){border-top:1px solid var(--hair-soft);min-height:45px}
+    }
     .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;
       overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
     :focus-visible{outline:2px solid var(--sunlight);outline-offset:2px}
