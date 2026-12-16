@@ -7,7 +7,7 @@ assert(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostn
 for (const engine of [chromium, webkit]) {
   const browser = await engine.launch();
   try {
-    for (const [width, height] of [[320, 700], [360, 780], [390, 844], [430, 932], [820, 1180], [844, 390]]) {
+    for (const [width, height] of [[320, 700], [360, 780], [390, 844], [412, 915], [430, 932], [820, 1180], [844, 390]]) {
       const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true,
         timezoneId: "UTC", reducedMotion: "reduce" });
       const errors = [];
@@ -20,6 +20,17 @@ for (const engine of [chromium, webkit]) {
       await el("#freeze").click();
       const before = await el("#when").textContent();
       const button = el("#screen-toggle");
+      const checkDial = async () => {
+        const spill = await page.evaluate(async () => {
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const rect = selector => document.querySelector(selector).getBoundingClientRect();
+          const dial = rect("#sky"), stage = rect("#stage");
+          return Math.max(stage.left - dial.left, dial.right - stage.right, stage.top - dial.top,
+            dial.bottom - stage.bottom, dial.bottom - rect("#view-day4 .plinth").top);
+        });
+        assert(spill <= 1, width + "px fullscreen dial exceeds its stage by " + spill + "px");
+      };
+      let entered = false;
       const supported = await page.evaluate(() => Boolean(document.fullscreenEnabled &&
         document.documentElement.requestFullscreen && document.exitFullscreen));
       assert.equal(await button.isVisible(), supported);
@@ -30,7 +41,10 @@ for (const engine of [chromium, webkit]) {
         await button.click();
         await page.waitForFunction(() => !!document.fullscreenElement || document.getElementById("screen-notice").textContent);
         if (await page.evaluate(() => !!document.fullscreenElement)) {
+          entered = true;
+          await checkDial();
           await el("#observing-toggle").click();
+          await checkDial();
           assert(await button.isVisible(), "closing tools hid the fullscreen exit");
           assert(await el("#share").isHidden());
           await page.getByRole("button", { name: "Exit fullscreen" }).click();
@@ -43,16 +57,22 @@ for (const engine of [chromium, webkit]) {
           console.log(engine.name(), width, "browser declined native entry");
         }
         await page.evaluate(() => {
+          window.originalFullscreen = document.documentElement.requestFullscreen;
           document.documentElement.requestFullscreen = async () => { throw new Error("denied"); };
         });
         await button.click();
         await page.waitForFunction(() => document.getElementById("screen-notice").textContent.includes("declined"));
+        await page.evaluate(() => { document.documentElement.requestFullscreen = window.originalFullscreen; });
       } else console.log(engine.name(), width, "fullscreen unavailable, control hidden");
       assert.equal(await el("#when").textContent(), before);
       assert.equal(await el("#freeze").getAttribute("aria-pressed"), "true");
       await el("#play").click();
-      if (supported) {
+      if (entered) {
         await button.click();
+        await page.waitForFunction(() => !!document.fullscreenElement);
+        await checkDial();
+        await page.getByRole("button", { name: "Exit fullscreen" }).click();
+        await page.waitForFunction(() => !document.fullscreenElement);
         assert.equal(await el("#play").getAttribute("aria-pressed"), "true", "fullscreen stopped playback");
       }
       await el("#guide-toggle").focus();
