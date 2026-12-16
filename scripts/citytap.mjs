@@ -64,9 +64,20 @@ for (const engine of ENGINES) {
       await page.locator("#station").tap();
       await page.locator("#stationbar").waitFor({ state: "visible" });
       assert.equal(await page.evaluate(() => document.activeElement?.id), "city-in", "opening the station focuses the search");
+      await page.locator("#city-in").fill("boston");
+      await page.locator("#city-opt-0 .d").waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      assert.match(await text(page, "#city-opt-0 .d"), /Massachusetts/i);
+      assert(await page.locator("#city-list .n, #city-list .d").evaluateAll(nodes =>
+        nodes.every(el => el.scrollWidth <= el.clientWidth)), "Boston result text spills outside its column");
+      await page.locator("#city-in").fill("");
       await page.locator("#city-in").pressSequentially("tokyo", { delay: 20 });
       await page.locator("#city-opt-0").waitFor({ state: "attached" });
       assert.equal(await text(page, "#city-opt-0 .n"), "Tokyo");
+
+      const sizes = await page.locator("#city-list .n, #city-list .d").evaluateAll(nodes =>
+        nodes.map(node => parseFloat(getComputedStyle(node).fontSize)));
+      assert(sizes.length >= 2 && sizes.every(size => size >= 12), "city names and details need at least 12px");
 
       // Where the first row is on screen, without moving the page to find out.
       const row = await page.evaluate(() => {
