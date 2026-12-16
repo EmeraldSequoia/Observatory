@@ -498,6 +498,7 @@ try {
     // floor instead of shrinking under the open row (DEC-053).
     await page.getByRole("tab", { name: "Planets", exact: true }).click();
     await page.locator("#view-planets").waitFor({ state: "visible" });
+    await page.locator("#share summary").click();
     await page.locator("#planets-list button[data-planet]").nth(1).click();
     await page.waitForFunction(() => document.querySelector("#planets-list .pdetail:not([hidden])") !== null);
     await settle(page);
