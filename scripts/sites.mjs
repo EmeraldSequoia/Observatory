@@ -6,7 +6,7 @@ const url = new URL(process.argv[2] ?? "http://127.0.0.1:4173/");
 assert(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname));
 const browser = await (process.argv[3] === "webkit" ? webkit : chromium).launch();
 try {
-  for (const [width, height] of [[390, 844], [820, 1180]]) {
+  for (const [width, height] of [[390, 844], [820, 1180], [320, 720], [360, 800], [430, 932]]) {
     const page = await browser.newPage({
       viewport: { width, height }, isMobile: true, hasTouch: true,
       timezoneId: "America/New_York", locale: "en-US", reducedMotion: "reduce",
@@ -52,6 +52,10 @@ try {
     await open();
     assert.equal(await saved.count(), 2);
     await el("#locate").tap();
+    await el("#site-name").fill("Waiting for location");
+    await el("#site-name").press("Enter");
+    assert.equal(await saved.count(), 2, "saved old coordinates during LOCATE");
+    assert(await el("#save-site").isDisabled());
     await saved.first().tap();
     await closed();
     await page.evaluate(() => window.finishLocate());
@@ -72,6 +76,16 @@ try {
     await saved.tap();
     await closed();
     assert.equal(await el("#timeline").innerText(), "7:37 pm");
+    await page.evaluate(() => {
+      const read = Storage.prototype.getItem;
+      Storage.prototype.getItem = function(key) {
+        if (key === "day4.sites.v1") throw new Error("denied");
+        return read.call(this, key);
+      };
+    });
+    await open();
+    assert(await el("#save-site").isDisabled());
+    assert.match(await el("#site-notice").innerText(), /unavailable/);
     assert.deepEqual(errors, []);
     console.log(width, "saved sites and late GPS passed");
     await page.close();

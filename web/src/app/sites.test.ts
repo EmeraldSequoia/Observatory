@@ -35,11 +35,19 @@ describe("saved observing sites (DEC-063)", () => {
     expect(openSites(store).save("Field", tokyo).notice).toMatch(/Could not/);
   });
 
+  it("refuses invalid data before writing and detects silent storage failure", () => {
+    const store = storage();
+    const book = openSites(store).save("Home", tokyo);
+    expect(book.save("Broken", { lat: NaN, lon: 2 }).notice).toMatch(/Invalid/);
+    expect(openSites(store).sites).toEqual(book.sites);
+    expect(openSites({ ...store, setItem() {} }).save("Hill", tokyo).notice).toMatch(/Could not confirm/);
+  });
   it.each(["{", "[]".repeat(40000), "null", JSON.stringify([{ name: "X", station: { lat: 91, lon: 0 } }]),
     JSON.stringify([{ name: "X", station: { ...tokyo, tz: "Invalid/Zone" } }])])(
     "preserves unreadable storage without using it", (raw) => {
       const store = storage(raw);
       const book = openSites(store).save("Home", tokyo);
+      expect(book.available).toBe(false);
       expect(book.sites).toEqual([]);
       expect(book.notice).toMatch(/unavailable/);
       expect(store.getItem()).toBe(raw);
