@@ -56,8 +56,14 @@ reviewer refused); #32, #33 and #34 all changed the reporter and merged through
 the gate.
 
 The reviewer is chosen by the repository variables `REVIEW_PROVIDER` and
-`REVIEW_MODEL`. **The owner's reviewer is GPT-6.1 Sol, with no API key**
-(DEC-054): the paid Go reviewer (`qwen3.7-plus`) hit its limits repeatedly and
+`REVIEW_MODEL`. **The owner's reviewers are GPT-6.1 Sol and Claude Fable 5.2,
+with no API key, and the PR's builder line decides which** (DEC-061): a PR
+declaring `openai` is reviewed by Fable (`anthropic/claude-fable-5-2`, through
+T3/Claude Code); every other declaration is reviewed by Sol
+(`openai/gpt-6.1-sol`, through T3/Codex). A reviewer never shares the
+builder's family, nobody picks the reviewer at publish time, and the publisher
+refuses a reply or a dispatch that names any reviewer but the assigned one.
+Sol came first (DEC-054): the paid Go reviewer (`qwen3.7-plus`) hit its limits repeatedly and
 the free fallbacks were withdrawn or time out, while Sol, reached through the
 owner's Codex (T3), reviewed #42 and #43 and caught a blocking bug the model
 gate and all tests missed. Setting `REVIEW_PROVIDER=manual` is the owner's
@@ -70,20 +76,26 @@ accepts the status only from GitHub Actions, never from a personal token:
 
 1. `python scripts/review/manual_prepare.py <pr> <empty-folder>` from a
    checkout of `main` (read-only; refuses a moved head, a missing or failed
-   evidence run, a bad builder line, or an `openai` builder).
-2. Give `instructions.txt`, `evidence.json` and the eight screenshots to
-   GPT-6.1 Sol through T3/Codex; save its JSON reply as `reply.json`. For a
-   large PR give it the `parts/` folder in place of `evidence.json`, in a
-   Codex thread of its own, read in ~80-line slices from `parts/INDEX.txt`
-   (DEC-058; `scripts/review/README.md`, "Large reviews"). Run Sol on a
-   Codex session that reaches the model directly, not through a proxy that
+   evidence run, or a bad builder line). It prints the assigned reviewer and
+   the publish command.
+2. Give `instructions.txt`, `evidence.json` and the eight screenshots to the
+   assigned reviewer and no other model: GPT-6.1 Sol through T3/Codex, or
+   Claude Fable 5.2 through T3/Claude Code, in a session that did not build
+   the change. Save its JSON reply as `reply.json`. For a large PR give it the
+   `parts/` folder in place of `evidence.json`, in a thread of its own, read
+   in ~80-line slices from `parts/INDEX.txt` (DEC-058;
+   `scripts/review/README.md`, "Large reviews"). Run either reviewer on a
+   session that reaches the model directly, not through a proxy that
    compresses tool output (DEC-059).
 3. `gh -R Chrisp671/Day-4-Observatory workflow run review-manual.yml -f pr=<n>
-   -f sha=<sha> -F review=@reply.json` (or `-f review="$(cat reply.json)"`).
-   The publisher validates the reply exactly as a model's, for the current
-   head only, and writes nothing on rejection.
+   -f sha=<sha> -f reviewer=<reviewer-id> -F review=@reply.json` (or
+   `-f review="$(cat reply.json)"`). The publisher validates the reply as a
+   model's, for the current head only, requires the reply's own `reviewer` and
+   `head` and the `reviewer` input to name the assigned reviewer and that
+   head, and writes nothing on rejection.
 4. Confirm `/commits/<sha>/status` shows `Web review` success with the
-   "(manual)" description; `gh pr checks` alone is not proof.
+   assigned reviewer's "(manual)" description; `gh pr checks` alone is not
+   proof.
 
 Branch protection requires two checks, `Web review` and `Gate and capture`
 (the evidence job), both from GitHub Actions. The second is what keeps a
@@ -120,7 +132,9 @@ PR bodies carry exactly one `Builder-Model-Family:` line, and cite plain
 three-digit IDs.
 
 The line names the model family that built the change: `openai`, `anthropic`,
-`google`, `qwen` or `glm`, and never the reviewer's own family. A builder running
+`google`, `qwen` or `glm`. It must be true: in manual mode it assigns the
+reviewer (DEC-061), so a false line selects the builder's own family as
+reviewer. A builder running
 as a routed model that cannot identify its underlying family declares
 `routed-unknown` instead of guessing — matched verbatim, and the independence
 check is then skipped and shown in the review comment. `scripts/review/README.md`

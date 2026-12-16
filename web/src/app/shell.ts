@@ -196,6 +196,8 @@ export interface Shell {
   /** A jump that found nothing to go to: its words under the planet's times,
    * where it was pressed; "" clears it. The sun always finds its event. */
   jumpNote(planet: string, text: string): void;
+  /** Clear every planet's jump note: what it answered has changed. */
+  clearJumpNotes(): void;
   /** Show one view and mark its tab; the others are hidden, not removed. */
   showMode(mode: Mode): void;
   /** A one-line note under the chart's words ("loading chart…"); "" clears it. */
@@ -487,8 +489,11 @@ export function bind(doc: Document, handlers: ShellHandlers): Shell {
     slot.jumpNote.textContent = text;
     slot.jumpNote.hidden = text === "";
   };
-  const jump = (body: JumpBody, kind: JumpKind): void => {
+  const clearJumpNotes = (): void => {
     for (const slot of planetSlots.values()) setNote(slot, "");
+  };
+  const jump = (body: JumpBody, kind: JumpKind): void => {
+    clearJumpNotes();
     handlers.onJump(body, kind);
   };
   const jumpNote = (planet: string, text: string): void => {
@@ -1181,7 +1186,7 @@ export function bind(doc: Document, handlers: ShellHandlers): Shell {
     }).observe(stage);
   }
 
-  return { fit, paint, isFoldOpen, showStation, stationStatus, jumpNote, showMode, showFrozen, showTrouble, showReport, reportCopied, chartStatus, showHint };
+  return { fit, paint, isFoldOpen, showStation, stationStatus, jumpNote, clearJumpNotes, showMode, showFrozen, showTrouble, showReport, reportCopied, chartStatus, showHint };
 }
 
 /* ————— element lookup and row builders ————— */

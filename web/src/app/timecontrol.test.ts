@@ -3,7 +3,7 @@
  * app never specified (and JS Date silently gets wrong via overflow).
  */
 import { describe, expect, it } from "vitest";
-import { STEP_UNITS, jumpTime, noJumpWords, stepTime } from "./timecontrol";
+import { STEP_UNITS, jumpNoteStale, jumpTime, noJumpWords, stepTime, type JumpContext } from "./timecontrol";
 import { nextEventOf } from "../engine/events";
 import { quarterMoon } from "../engine/quarters";
 
@@ -115,5 +115,28 @@ describe("jumps go to the next event, by name (DEC-057, amended 2026-12-04)", ()
     expect(noJumpWords("Saturn", "rise")).toBe("Saturn does not rise here in the coming year.");
     expect(noJumpWords("Saturn", "set")).toBe("Saturn does not set here in the coming year.");
     expect(noJumpWords("Mars", "peak")).toBe("Mars does not climb above the horizon here in the coming year.");
+  });
+});
+
+describe("a \"does not rise\" note answers only its station and instant (Sol, #57; DEC-038)", () => {
+  // Saturn does not rise at 85°S in January 2029: the note is made there, live.
+  const noted: JumpContext = { lat: -85, lon: 0, offsetMillis: Date.UTC(2029, 0, 15) - Date.UTC(2026, 11, 6), frozenAt: null };
+  it("stays while only the live clock moves on", () => {
+    expect(jumpNoteStale(noted, { ...noted })).toBe(false);
+  });
+  it("goes when the station changes, as to 40°N", () => {
+    expect(jumpTime(Date.UTC(2029, 0, 15), "Saturn", "rise", 40, 0)).not.toBeNull();
+    expect(jumpNoteStale(noted, { ...noted, lat: 40 })).toBe(true);
+    expect(jumpNoteStale(noted, { ...noted, lon: 10 })).toBe(true);
+  });
+  it("goes when the displayed time is set, stepped or pinned elsewhere", () => {
+    expect(jumpNoteStale(noted, { ...noted, offsetMillis: noted.offsetMillis + 86_400_000 })).toBe(true);
+    expect(jumpNoteStale(noted, { ...noted, frozenAt: Date.UTC(2029, 6, 1) })).toBe(true);
+    const held: JumpContext = { ...noted, frozenAt: Date.UTC(2029, 0, 15) };
+    expect(jumpNoteStale(held, { ...held, frozenAt: Date.UTC(2029, 0, 16) })).toBe(true);
+    expect(jumpNoteStale(held, { ...held })).toBe(false);
+  });
+  it("no note is never stale", () => {
+    expect(jumpNoteStale(null, noted)).toBe(false);
   });
 });
