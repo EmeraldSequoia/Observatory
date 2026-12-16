@@ -193,7 +193,16 @@ export async function capture(url, output) {
           const chart = await page.locator('#orbit-chart').boundingBox();
           const last = await page.locator('#orbit-list li').nth(7).boundingBox();
           assert(chart && chart.y >= 0 && last && last.y + last.height <= viewport.height,
-            'tablet evidence must show the orrery and all eight readings');
+            'open orrery must fit the chart and all eight readings');
+          // Keep checking the dialogs, then frame the two rows at rest (DEC-070).
+          await page.locator('#orbit-close').click();
+          await page.locator('#observing-toggle').click();
+          await page.locator('#observing').waitFor({ state: 'hidden' });
+          await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+          await settle(page);
+          const actions = await page.locator('.rail-acts').boundingBox();
+          assert(actions && actions.y >= 0 && actions.y + actions.height <= viewport.height,
+            'tablet evidence must show the complete clock actions');
         }
         if (ledgerFrame) {
           // A picture cannot fail by itself: the rows must really be in the frame.
