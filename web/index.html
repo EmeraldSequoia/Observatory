@@ -605,6 +605,9 @@
          viewport were simply cut off at the bottom of a tablet, unreachable
          by any scroll. Kept as separate rules: a browser without :has() drops
          the whole list a selector it cannot parse appears in. */
+      /* The station editor and its results need scroll space too. */
+      body:has(.stationbar.open){overflow-y:auto;height:auto;min-height:100dvh}
+      body:has(.stationbar.open) #stage{min-height:344px;contain:size}
       body:has(.tonight.open){overflow-y:auto;height:auto;min-height:100dvh}
       body:has(.tonight.open) .stage{min-height:344px;contain:size}
       /* And the open date-and-time entry (DEC-057): its row comes out of the

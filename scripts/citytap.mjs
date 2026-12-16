@@ -1,5 +1,5 @@
 // Drive a touch pick in the city search (DEC-060) the way a thumb does it, in
-// Chromium and in WebKit, at 390x844 and 820x1180:
+// Chromium and in WebKit, from 320px phones to 820px tablets:
 //   1. open the station, type "tokyo" with the field focused;
 //   2. require a complete first result above the keyboard reserve, then tap
 //      by coordinates so a locator cannot scroll a hidden result into view.
@@ -26,6 +26,9 @@ assert(["localhost", "127.0.0.1"].includes(target.hostname) && target.protocol =
 const FIXED_TIME = "2026-12-04T00:37:00.000Z";
 const ENGINES = ["chromium", "webkit"];
 const VIEWPORTS = [
+  { name: "narrow", width: 320, height: 720 },
+  { name: "compact", width: 360, height: 800 },
+  { name: "wide phone", width: 430, height: 932 },
   { name: "phone", width: 390, height: 844 },
   { name: "short phone", width: 390, height: 510 },
   { name: "tablet", width: 820, height: 1180 },
@@ -71,6 +74,12 @@ for (const engine of ENGINES) {
       await page.locator("#city-opt-0").waitFor({ state: "attached" });
       assert.equal(await text(page, "#city-opt-0 .n"), "Tokyo");
 
+      if (vp.width === 820) {
+        await page.evaluate(() => new Promise(done =>
+          requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+        const dial = await page.locator("#sky").boundingBox();
+        assert(dial && dial.width >= 320, "open station editor shrinks tablet dial below 320px");
+      }
       const sizes = await page.locator("#city-list .n, #city-list .d").evaluateAll(nodes =>
         nodes.map(node => parseFloat(getComputedStyle(node).fontSize)));
       assert(sizes.length >= 2 && sizes.every(size => size >= 12), "city names and details need at least 12px");
