@@ -810,7 +810,7 @@
     .view-tools{position:relative;flex:none;width:min(100%,820px);margin:0 auto;padding:0 var(--pad) 12px;box-sizing:border-box}
     .view-tools input[type=url]{width:100%;box-sizing:border-box;color:inherit;background:transparent;
       border:1px solid var(--hair);font:16px var(--mono);min-height:44px}
-    .view-tools summary{cursor:pointer;font:700 12px/46px var(--caps);letter-spacing:.12em;text-transform:uppercase}
+    .observing summary{cursor:pointer;font:700 12px/46px var(--caps);letter-spacing:.12em;text-transform:uppercase}
     .view-tools label{cursor:pointer}
     .view-tools button{margin:4px 0}
     .view-tools[hidden],.view-tools input[hidden]{display:none}
@@ -819,6 +819,13 @@
     .tool-row:has(details[open]){display:block}
     .tool-row summary{list-style:revert}
     .tool-row button{font-size:15px}
+    .gauges{padding:0 0 8px;border-bottom:1px solid var(--hair)}
+    .gauges svg{display:block;max-width:440px;width:100%;margin:auto;stroke:var(--ink-mid);fill:none}
+    .gauges svg text{stroke:none;fill:var(--ink-hi);text-anchor:middle;font:14px var(--mono)}
+    .gauges svg .needle{stroke:var(--sunlight);stroke-width:3;stroke-linecap:round}
+    .gauges svg .pivot{fill:var(--sunlight);stroke:none}
+    .gauges p{text-align:center}
+    .gauges select{margin:auto}
     .field-guide figure{display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:center;
       margin:0;padding:12px 0;border-top:1px solid var(--hair);font:16px/1.45 var(--serif)}
     .field-guide svg{width:100%;fill:none;stroke:var(--sunlight);stroke-width:1.5;stroke-linecap:round}
@@ -957,6 +964,28 @@
             <button id="sun-peak">Next solar noon</button><span id="sun-bearing"></span>
             <button id="moon-peak">Next Moon peak</button><span id="moon-bearing"></span>
           </div>
+          <details id="gauges" class="gauges">
+            <summary id="gauge-toggle">Altitude and azimuth</summary>
+            <label>Object <select id="gauge-body" aria-label="Gauge object">
+              <option>Sun</option><option>Moon</option><option>Mercury</option><option>Venus</option>
+              <option>Mars</option><option>Jupiter</option><option>Saturn</option>
+            </select></label>
+            <svg viewBox="0 0 320 180" aria-hidden="true">
+              <g transform="translate(70 78)">
+                <path d="M0-52A52 52 0 0 1 0 52M0-52V52M-25 0H52M33-33L37-37M33 33L37 37"/>
+                <text y="-60">+90°</text><text y="70">−90°</text><text x="67" y="5">0°</text>
+                <path class="needle" id="alt-needle" d="M0 0H46"/><circle class="pivot" r="4"/>
+                <text y="94">Altitude</text>
+              </g>
+              <g transform="translate(240 78)">
+                <circle r="52"/><path d="M0-52V52M-52 0H52M33-33L37-37M33 33L37 37M-33-33L-37-37M-33 33L-37 37"/>
+                <text y="-60">N</text><text x="65" y="5">E</text><text y="70">S</text><text x="-65" y="5">W</text>
+                <path class="needle" id="az-needle" d="M0 0V-46"/><circle class="pivot" r="4"/>
+                <text y="94">Azimuth</text>
+              </g>
+            </svg>
+            <p id="gauge-reading"></p>
+          </details>
           <p>Astronomical twilight on this date · <span id="twilight"></span></p>
           <p class="guide">Rise, peak and set buttons go to the next event. Hold an arrow to repeat.</p>
           <div class="playback">

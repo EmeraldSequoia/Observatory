@@ -55,6 +55,11 @@ export const IDS = {
   sunBearing: "sun-bearing",
   moonBearing: "moon-bearing",
   twilight: "twilight",
+  gauges: "gauges",
+  gaugeBody: "gauge-body",
+  gaugeReading: "gauge-reading",
+  altNeedle: "alt-needle",
+  azNeedle: "az-needle",
   sunPeak: "sun-peak",
   moonPeak: "moon-peak",
   jumpFeedback: "jump-feedback",
@@ -639,8 +644,22 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   });
 
   /* ————— paint ————— */
+  const paintGauges = (): void => {
+    if (!els.gauges?.hasAttribute("open") || !lastScene) return;
+    const choice = (els.gaugeBody as HTMLSelectElement | undefined)?.value;
+    const gauge = lastScene.gauges.find(g => g.name === choice);
+    setText("gaugeReading", gauge?.reading ?? "Position unavailable");
+    for (const [needle, angle] of [[els.altNeedle, gauge?.fromHorizon], [els.azNeedle, gauge?.fromNorth]] as const) {
+      needle?.setAttribute("visibility", angle === undefined ? "hidden" : "visible");
+      if (angle !== undefined) needle?.setAttribute("transform", "rotate(" + angle + ")");
+    }
+  };
+  els.gauges?.addEventListener("toggle", paintGauges);
+  els.gaugeBody?.addEventListener("change", paintGauges);
+
   const paint = (scene: Scene): void => {
     lastScene = scene;
+    paintGauges();
     const r = scene.readouts;
     setText("verseText", r.verse);
     setText("verseRef", r.verseRef);

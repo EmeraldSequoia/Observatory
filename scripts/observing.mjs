@@ -64,6 +64,17 @@ try {
     }
     for (const id of ["sun-bearing", "moon-bearing"]) assert.match(await page.locator("#" + id).innerText(), /az [0-9]+°/);
     assert.match(await page.locator("#twilight").innerText(), /Dawn .*am .*Dusk .*pm/);
+    await page.locator("#gauge-toggle").click();
+    const direction = id => page.locator("#" + id).evaluate(n => n.transform.baseVal.getItem(0).angle);
+    await page.waitForFunction(() => document.querySelector("#alt-needle").hasAttribute("transform"));
+    assert(Math.abs(await direction("alt-needle") + 73.438) < 0.1, "solar altitude needle reversed");
+    assert(Math.abs(await direction("az-needle") - 178.538) < 0.1, "solar compass incorrect");
+    await page.locator("#gauge-body").selectOption({ label: "Moon" });
+    assert.match(await page.locator("#gauge-reading").innerText(), /Moon .*az 93°/);
+    assert(Math.abs(await direction("az-needle") - 93.107) < 0.1, "choice left stale compass");
+    await page.locator("#gauge-body").selectOption({ label: "Mars" });
+    assert(Math.abs(await direction("az-needle") - 247.14) < 0.1, "planet compass incorrect");
+    await page.locator("#gauge-toggle").click();
     for (const id of ["moon-rise", "moon-set", "moon-peak", "sun-peak"]) {
       const before = await instant();
       await page.locator("#" + id).tap();

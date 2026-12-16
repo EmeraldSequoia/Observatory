@@ -31,6 +31,7 @@ import { passionHours } from "./hours";
 import { GLANCE_ROWS, MOVEMENTS } from "./scene-consts";
 import type {
   SceneConstellation,
+  SceneGauge,
   SceneMovement,
   ScenePlanet,
   SceneReadouts,
@@ -80,6 +81,19 @@ function astronomicalLight(r: SceneRequest): string {
     twilightKey = key;
   }
   return twilightLine;
+}
+
+export function sceneGauges({ frame, request }: PlinthInput): SceneGauge[] {
+  const gauge = (name: string, body: { altitudeDeg: number; azimuthDeg: number }): SceneGauge => ({
+    name,
+    fromHorizon: -body.altitudeDeg,
+    fromNorth: body.azimuthDeg,
+    reading: name + " · " + bearing(body),
+  });
+  return [
+    gauge("Sun", frame.sun), gauge("Moon", frame.moon),
+    ...safely(() => planetsNow(request).map(p => gauge(p.name, p)), []),
+  ];
 }
 
 export function bearing(body: { altitudeDeg: number; azimuthDeg: number }): string {

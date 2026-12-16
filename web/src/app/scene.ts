@@ -38,7 +38,7 @@ export { GLANCE_ROWS, MOVEMENTS } from "./scene-consts";
 import { frame, type FrameState } from "../engine/frame";
 import { useZone } from "../engine/civil";
 import { sceneBand, sceneEarth, sceneLight, sceneMarks, sceneMoon, sceneSun } from "./scene-core";
-import { sceneConstellation, scenePlanets, sceneReadouts, sceneRete, sceneSpoken, sceneTonight } from "./scene-plinth";
+import { sceneGauges, sceneConstellation, scenePlanets, sceneReadouts, sceneRete, sceneSpoken, sceneTonight } from "./scene-plinth";
 
 /* ————————————————————————————— request ————————————————————————————— */
 
@@ -95,6 +95,14 @@ export interface SceneBand {
 export interface SceneSun {
   readonly hours: number;
   readonly color: string;
+}
+
+/** Both needles have their own reference line. Angles are clockwise in degrees. */
+export interface SceneGauge {
+  readonly name: string;
+  readonly fromNorth: number;
+  readonly fromHorizon: number;
+  readonly reading: string;
 }
 
 export interface SceneMoon {
@@ -295,6 +303,7 @@ export interface Scene {
   readonly readouts: SceneReadouts;
   readonly tonight: SceneTonight;
   /** The five wandering stars in ring order, always all five (REQ-014). */
+  readonly gauges: readonly SceneGauge[];
   readonly planets: readonly ScenePlanet[];
   /** The chosen constellation, or null when none is chosen or it is unknown. */
   readonly constellation: SceneConstellation | null;
@@ -328,6 +337,7 @@ export function scene(request: SceneRequest): Scene {
     marks: sceneMarks(input),
     readouts: sceneReadouts(input),
     tonight: sceneTonight(input),
+    gauges: sceneGauges(input),
     planets: scenePlanets(input),
     constellation: sceneConstellation(input),
     spoken: sceneSpoken(input),

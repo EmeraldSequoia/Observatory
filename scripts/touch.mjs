@@ -105,7 +105,7 @@ const EXPECTED = [
   // The sun bay's sunrise and sunset, each its jump (DEC-057, amended 2026-12-04).
   "rise", "set", "moon-rise", "moon-set",
   "sun-peak", "moon-peak", "Back one year", "Forward one year", "midnight", "reverse", "play",
-  "Observing tools", "Playback step",
+  "gauge-toggle", "Gauge object", "Observing tools", "Playback step",
   // SET TIME and the date-and-time field it opens (DEC-057).
   "time-toggle", "time-input",
   "tonight-toggle",
@@ -459,6 +459,12 @@ try {
     await page.locator("#time-input").blur();
     await settle(page);
     await page.locator("#observing-toggle").click();
+    await page.locator("#gauge-toggle").click();
+    // SVG scales its font along with the viewBox. Check actual CSS pixels.
+    const labels = await page.locator("#gauges svg text").evaluateAll(nodes =>
+      nodes.map(t => parseFloat(getComputedStyle(t).fontSize) * t.getScreenCTM().a));
+    assert(labels.length && Math.min(...labels) >= 12,
+      `${vp.name}: gauge labels below the 12px reading floor (${Math.min(...labels)}px)`);
     await page.locator("#share summary").click();
     const controls = check(vp.name, await measure(page), vp.width);
     await page.locator("#observing-toggle").click();
