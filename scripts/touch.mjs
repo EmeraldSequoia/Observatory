@@ -460,6 +460,11 @@ try {
     await settle(page);
     await page.locator("#observing-toggle").click();
     await page.locator("#gauge-toggle").click();
+    // SVG scales its font along with the viewBox. Check actual CSS pixels.
+    const labels = await page.locator("#gauges svg text").evaluateAll(nodes =>
+      nodes.map(t => parseFloat(getComputedStyle(t).fontSize) * t.getScreenCTM().a));
+    assert(labels.length && Math.min(...labels) >= 12,
+      `${vp.name}: gauge labels below the 12px reading floor (${Math.min(...labels)}px)`);
     await page.locator("#share summary").click();
     const controls = check(vp.name, await measure(page), vp.width);
     await page.locator("#observing-toggle").click();
