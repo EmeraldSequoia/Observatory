@@ -282,6 +282,7 @@ const shell = bind(document, {
       shell.stationStatus("geolocation unavailable — enter coordinates");
       return;
     }
+    shell.setLocating(true);
     shell.stationStatus("locating…");
     const revision = ++stationRevision;
     navigator.geolocation.getCurrentPosition(
@@ -290,7 +291,12 @@ const shell = bind(document, {
         // A located spot keeps the device's clock: it is where the device is.
         moveStation({ lat: pos.coords.latitude, lon: pos.coords.longitude });
       },
-      () => { if (revision === stationRevision) shell.stationStatus("location denied — enter coordinates"); },
+      () => {
+        if (revision !== stationRevision) return;
+        shell.setLocating(false);
+        shell.stationStatus("location unavailable — enter coordinates");
+      },
+      { timeout: 15000 },
     );
   },
   onLit: (name: string | null) => {
@@ -384,16 +390,17 @@ function paint(s: Scene): void {
   ctx.translate(W / 2, W / 2);
 
   drawGround(ctx, R, dpr, s.light);
-  if (midnight) ctx.rotate(Math.PI);
+  const dialRotation = midnight ? Math.PI : 0;
+  ctx.rotate(dialRotation);
   drawDial(ctx, R, dpr, s.band, midnight);
-  drawPassionHours(ctx, R, dpr, s.band);
-  if (midnight) ctx.rotate(-Math.PI);
+  drawPassionHours(ctx, R, dpr, s.band, dialRotation);
+  ctx.rotate(-dialRotation);
   drawWell(ctx, R);
   drawAxis(ctx, R, dpr, s.light);
-  drawEarth(ctx, R, dpr, s.earth);
-  if (midnight) ctx.rotate(Math.PI);
+  drawEarth(ctx, R, dpr, s.earth, dialRotation);
+  ctx.rotate(dialRotation);
   drawRete(ctx, R, dpr, s.rete);
-  drawMoon(ctx, R, dpr, s.moon, midnight ? Math.PI : 0);
+  drawMoon(ctx, R, dpr, s.moon, dialRotation);
   drawSun(ctx, R, dpr, s.sun);
   drawFiducial(ctx, R, dpr, s.marks);
 }
