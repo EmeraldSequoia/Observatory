@@ -596,6 +596,10 @@
        thumbnail, its numerals unreadable. The dial keeps 320px (DEC-053) and
        the page scrolls instead, as Constellations already does. */
     @media screen and (min-width:721px){
+      /* Only the tablet canvas sizes itself from the stage. On phones the
+         stage must grow around the viewport-sized dial, even in fullscreen. */
+      html[data-mode="day4"]:fullscreen body{overflow-y:auto;height:auto;min-height:100dvh}
+      html[data-mode="day4"]:fullscreen #stage{min-height:344px;contain:size}
       html[data-mode="planets"] body{overflow-y:auto;height:auto;min-height:100dvh}
       /* `contain:size` so the stage is sized by the column and not by the
          canvas it holds — otherwise the dial's last size becomes the stage's
@@ -798,7 +802,11 @@
     .sites input::placeholder{color:var(--ink-mid)}
     @media print{.sites{display:none}}
     /* Stargazer already has a TOOLS door. Keep its resting dial intact (DEC-026). */
-    html[data-mode="day4"]:has(#observing[hidden]) #share{display:none}
+    html[data-mode="day4"]:has(#observing[hidden]) #view-options{display:none}
+    @media screen{
+      html[data-mode="day4"]:fullscreen:has(#observing[hidden]) #view-options{display:block}
+    }
+    html[data-mode="day4"]:fullscreen:has(#observing[hidden]) :is(#share,#field-guide){display:none}
     .view-tools{position:relative;flex:none;width:min(100%,820px);margin:0 auto;padding:0 var(--pad) 12px;box-sizing:border-box}
     .view-tools input[type=url]{width:100%;box-sizing:border-box;color:inherit;background:transparent;
       border:1px solid var(--hair);font:16px var(--mono);min-height:44px}
@@ -806,6 +814,17 @@
     .view-tools label{cursor:pointer}
     .view-tools button{margin:4px 0}
     .view-tools[hidden],.view-tools input[hidden]{display:none}
+    .tool-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .tool-row details{flex:1;min-width:0}
+    .tool-row:has(details[open]){display:block}
+    .tool-row summary{list-style:revert}
+    .tool-row button{font-size:15px}
+    .field-guide figure{display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:center;
+      margin:0;padding:12px 0;border-top:1px solid var(--hair);font:16px/1.45 var(--serif)}
+    .field-guide svg{width:100%;fill:none;stroke:var(--sunlight);stroke-width:1.5;stroke-linecap:round}
+    .field-guide svg text{fill:var(--ink-hi);stroke:none;font:13px var(--mono);text-anchor:middle}
+    .field-guide strong{display:block;color:var(--sunlight)}
+    .observing #screen-notice:empty{margin:0}
     .observing{border-top:1px solid var(--hair);color:var(--ink-hi);font-size:15px}
     @media screen and (min-width:721px){
       .rail-acts :is(#now,#freeze,#time-toggle,#observing-toggle){padding-inline:5px;letter-spacing:.08em;min-width:46px}
@@ -921,7 +940,7 @@
           <button id="now" aria-label="Return to the present">NOW</button>
           <button id="freeze" aria-pressed="false" aria-label="Hold the clock where it is">HOLD</button>
           <button id="time-toggle" aria-expanded="false" aria-controls="time-entry">SET TIME</button>
-          <button id="observing-toggle" aria-label="Observing tools" aria-expanded="false" aria-controls="observing share">TOOLS</button>
+          <button id="observing-toggle" aria-label="Observing tools" aria-expanded="false" aria-controls="observing view-options">TOOLS</button>
         </div>
         <!-- Typing a date and time (DEC-057): the browser's own field, so a
              phone shows its own picker. Absent until SET TIME is pressed. -->
@@ -1058,7 +1077,9 @@
   <p class="focus-context" id="focus-context" hidden>
     <span id="focus-station"></span> &middot; <b id="focus-clock"></b> <span class="zone" id="focus-zone"></span>
   </p>
-    <details id="share" class="observing view-tools">
+    <section id="view-options" class="observing view-tools" aria-label="View options">
+      <div class="tool-row">
+        <details id="share">
       <summary>Share this view</summary>
       <p>The link opens at this instant, on hold. By default it uses the reader’s station.</p>
       <label><input type="checkbox" id="share-area" autocomplete="off"> Include my approximate location and time zone</label>
@@ -1066,7 +1087,39 @@
       <button id="share-copy">Copy link</button>
       <input type="url" id="share-url" readonly hidden aria-label="View link">
       <p role="status" id="share-result"></p>
-    </details>
+        </details>
+        <button id="screen-toggle" hidden>Enter fullscreen</button>
+      </div>
+      <p id="screen-notice" role="status"></p>
+      <details class="field-guide" id="field-guide">
+        <summary id="guide-toggle">How to read the sky</summary>
+        <figure>
+          <svg aria-hidden="true" viewBox="0 0 96 96">
+            <circle cx="48" cy="48" r="31"/><path d="M48 48 70 26 M36 21Q48 15 60 21l-3-6m3 6-7 1"/>
+            <circle cx="70" cy="26" r="5" fill="currentColor"/>
+            <text x="48" y="12">12</text><text x="48" y="94">12</text>
+          </svg>
+          <figcaption><strong>One turn is one day</strong>In Stargazer, read clockwise from noon at the top. Drag the Sun to change time. Open TOOLS to put midnight at the top instead.</figcaption>
+        </figure>
+        <figure>
+          <svg aria-hidden="true" viewBox="0 0 96 96">
+            <path d="M6 68H90M8 68Q48-35 88 68"/><circle cx="48" cy="17" r="5" fill="currentColor"/>
+            <path d="M14 50 17 61M14 50 5 56M82 56 82 67 73 62"/>
+            <text x="13" y="86">E</text><text x="83" y="86">W</text>
+          </svg>
+          <figcaption><strong>Find the next event</strong>Tap a rise or set time to jump forward. Peak marks when the object crosses the line from north to south overhead. In Stargazer, use HOLD to keep that instant or NOW to return to live time.</figcaption>
+        </figure>
+        <figure>
+          <svg aria-hidden="true" viewBox="0 0 96 96">
+            <circle cx="48" cy="48" r="29"/><path d="M48 19V48H77M48 31A17 17 0 0 1 65 48l-4-5m4 5 4-5"/>
+            <text x="48" y="14">N</text><text x="87" y="53">E</text>
+            <text x="48" y="93">S</text><text x="8" y="53">W</text>
+          </svg>
+          <figcaption><strong>Point in the right direction</strong>Azimuth is the direction you face, measured clockwise from north. East is 90° on this compass. The star chart puts east on the left because you look up at the sky. Altitude starts at the horizon and reaches 90° overhead. Check Planets for a bearing or Constellations for a star pattern.</figcaption>
+        </figure>
+        <p>In Stargazer, tap the station name to search for a city or save a site. Selecting a city also changes the clock to local time there.</p>
+      </details>
+    </section>
   </main>
   <script type="module" src="/src/main.ts"></script>
 </body>
