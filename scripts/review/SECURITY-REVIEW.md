@@ -454,3 +454,25 @@ any reviewer's verdict kept, a marked look-alike accepted, the pending status
 always naming Sol, the evidence or the instructions silent about the
 reviewer, the workflow input made optional); each fails a named test.
 `rafter secrets scripts/review` and `rafter secrets .github` found nothing.
+
+Remote scan. `rafter run` (fast mode: SAST, SCA and secrets, not the paid
+Plus tier) was run on the pushed branch at `8609392` and reported 12 findings
+under six rules. None is in code this change wrote; one is in the file it
+extends:
+- Five "exposed secret" hits in the parked Xcode `Observatory.xcscmblueprint`.
+  SCM identifiers, not keys; the same five the DEC-054 addendum records.
+  Untouched.
+- `review-manual.yml`: "workflow_dispatch inputs must be empty", a build
+  provenance rule. This workflow builds nothing. Its inputs are the design of
+  DEC-054; this change adds a fourth, read from the event payload, compared to
+  two constants and interpolated nowhere. Accepted as designed.
+- `changes.py:15`, a `git` argument without a `--` separator, and
+  `changes.py:18`, a path opened without a symlink check. Untouched file. The
+  two values are matched against forty hex characters first and the call does
+  end in `--`; the path is the runner's own `GITHUB_OUTPUT`.
+- `changes.py:15` and `manual_prepare.py:60`: a process started by name
+  (`git`, `gh`) and not by full path. Both lines predate this change.
+- Two notes in `web/src/app/shell.ts` on dynamic property access. Product
+  code, outside this change.
+Nothing was changed in response: each fix would be outside this change's
+scope, and none bears on reviewer routing or identity.
