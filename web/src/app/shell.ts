@@ -980,8 +980,11 @@ export function bind(doc: Document, handlers: ShellHandlers): Shell {
       detail.className = "d";
       detail.textContent = option.detail;
       li.append(name, detail);
-      // Keep the field focused through the press, so the keyboard stays up on a phone.
-      li.addEventListener("pointerdown", (e) => e.preventDefault());
+      // Keep the field focused through the press, so the keyboard stays up on a
+      // phone. Focus moves on mousedown, so that is the event to cancel: WebKit
+      // drops the click of a touch whose pointerdown was cancelled, and the tap
+      // then picked nothing (scripts/citytap.mjs).
+      li.addEventListener("mousedown", (e) => e.preventDefault());
       li.addEventListener("click", () => pickCity(i));
       return li;
     }));
