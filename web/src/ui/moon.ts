@@ -61,11 +61,12 @@ export function drawMoonDisc(
   y: number,
   r: number,
   illuminatedFraction: number,
-  waxing: boolean,
+  brightLimbRad: number,
   dpr: number,
 ): void {
   ctx.save();
   ctx.translate(x, y);
+  ctx.rotate(brightLimbRad);
 
   // Dark disc + earthshine so a new moon is still visible.
   ctx.fillStyle = THEME.shadow;
@@ -80,13 +81,13 @@ export function drawMoonDisc(
   ctx.globalAlpha = 1;
 
   // Lit portion: semicircle plus terminator half-ellipse, both signed by k so
-  // the half-ellipse subtracts toward new and adds toward full. Waxing lights
-  // the right side of the disc.
+  // the half-ellipse subtracts toward new and adds toward full. The local +x axis now
+  // points at the bright limb.
   const k = 1 - 2 * illuminatedFraction;
   ctx.fillStyle = THEME.moonlight;
   ctx.beginPath();
-  ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, !waxing);
-  ctx.ellipse(0, 0, terminatorHalfWidth(illuminatedFraction) * r, r, 0, Math.PI / 2, -Math.PI / 2, k * (waxing ? 1 : -1) > 0);
+  ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2);
+  ctx.ellipse(0, 0, terminatorHalfWidth(illuminatedFraction) * r, r, 0, Math.PI / 2, -Math.PI / 2, k > 0);
   ctx.fill();
 
   // No outline (DESIGN-CONSOLIDATED #5): moonlight↔shadow adjacency is
@@ -106,6 +107,7 @@ export function drawMoon(
   R: number,
   dpr: number,
   moon: SceneMoon,
+  dialRotation = 0,
 ): void {
   const orbitR = R * moon.orbit;
   const discR = R * 0.075;
@@ -124,5 +126,5 @@ export function drawMoon(
   }
 
   const pos = pointOnCircle(hourToAngle(moon.hours), orbitR);
-  drawMoonDisc(ctx, pos.x, pos.y, discR, moon.illuminatedFraction, moon.waxing, dpr);
+  drawMoonDisc(ctx, pos.x, pos.y, discR, moon.illuminatedFraction, moon.brightLimbRad - dialRotation, dpr);
 }

@@ -396,7 +396,7 @@ function paint(s: Scene): void {
   drawEarth(ctx, R, dpr, s.earth);
   if (midnight) ctx.rotate(Math.PI);
   drawRete(ctx, R, dpr, s.rete);
-  drawMoon(ctx, R, dpr, s.moon);
+  drawMoon(ctx, R, dpr, s.moon, midnight ? Math.PI : 0);
   drawSun(ctx, R, dpr, s.sun);
   drawFiducial(ctx, R, dpr, s.marks);
 }
