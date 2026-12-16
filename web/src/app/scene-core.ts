@@ -161,7 +161,9 @@ export function sceneMoon(input: CoreInput): SceneMoon {
 /* ————————————————————————————— the earth ————————————————————————————— */
 
 export function sceneEarth(input: CoreInput): SceneEarth {
-  return { sunHours: sunHoursOf(input) };
+  const { subsolarLatDeg: lat, subsolarLonDeg: lon } = input.frame.earth;
+  const station = input.request.station;
+  return { sunHours: sunHoursOf(input), overhead: { lat, lon }, station: { lat: station.lat, lon: station.lon } };
 }
 
 /* ————————————————————————————— the marks ————————————————————————————— */

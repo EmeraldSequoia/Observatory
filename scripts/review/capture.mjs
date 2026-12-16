@@ -172,6 +172,17 @@ export async function capture(url, output) {
           const result = await page.locator('#city-opt-0').boundingBox();
           assert(result && result.y >= 0 && result.y + result.height <= viewport.height,
             'first city result must be fully visible in the tablet frame');
+          // Check the open editor before the modal makes the page inert.
+          await page.locator('#station').click();
+          await page.locator('#stationbar').waitFor({ state: 'hidden' });
+          await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+          await settle(page);
+          await page.locator('#sky').click();
+          await page.locator('#earth-dialog').waitFor({ state: 'visible' });
+          await page.locator('#earth-dialog img').evaluate(img => img.decode());
+          assert(await page.locator('#earth-map').evaluate(el => getComputedStyle(el).touchAction === 'manipulation'),
+            'the map should allow scrolling and pinch zoom');
+          await settle(page);
         }
         if (ledgerFrame) {
           // A picture cannot fail by itself: the rows must really be in the frame.
