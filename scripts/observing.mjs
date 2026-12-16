@@ -8,7 +8,8 @@ assert.equal(url.protocol, "http:");
 assert(["localhost", "127.0.0.1"].includes(url.hostname));
 const out = "web/.shots/observing";
 await mkdir(out, { recursive: true });
-const browser = await (process.argv[3] === "webkit" ? webkit : chromium).launch();
+const engine = process.argv[3] === "webkit" ? webkit : chromium;
+const browser = await engine.launch();
 try {
   for (const [width, height] of [[390, 844], [820, 1180], [320, 720]]) {
     const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true,
@@ -94,7 +95,7 @@ try {
       for (const event of ["pointerdown", "pointermove"]) el.addEventListener(event, e => {
         if (!e.buttons) return;
         const rect = el.getBoundingClientRect();
-        const r = el.width / (2 * Math.min(devicePixelRatio, 3));
+        const r = el.width / (2 * Math.min(devicePixelRatio, 2));
         window.arc.push(Math.atan2(e.clientY - rect.top - r, e.clientX - rect.left - r));
       });
     });
@@ -111,7 +112,7 @@ try {
     assert(Math.abs(seconds - turn * 43200 / Math.PI) <= 1, "clock did not follow the delivered arc");
     assert.deepEqual(errors, []);
     await page.close();
-    console.log(width, "observing controls passed");
+    console.log(engine.name(), width, "observing controls passed");
   }
 } finally {
   await browser.close();
