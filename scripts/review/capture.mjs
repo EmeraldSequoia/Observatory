@@ -154,16 +154,32 @@ export async function capture(url, output) {
           await page.locator('#gauges').evaluate((el) => el.scrollIntoView({ block: 'center' }));
           await settle(page);
         }
-        if (state === 'loaded' && viewport.name === 'tablet') {
-          await page.locator('#sky').click();
-          await page.locator('#earth-dialog').waitFor({ state: 'visible' });
-          await page.locator('#earth-dialog img').evaluate(img => img.decode());
-          await settle(page);
-        }
         if (state === 'planets' && viewport.name === 'tablet') {
           await page.locator('#share summary').click();
           await page.locator('#guide-toggle').click();
           await page.locator('#field-guide').evaluate((el) => el.scrollIntoView({ block: 'end' }));
+          await settle(page);
+        }
+        // The tablet has room for the dial and an open city search together.
+        if (state === 'loaded' && viewport.name === 'tablet') {
+          await page.locator('#station').click();
+          await page.locator('#city-in').fill('tokyo');
+          await page.locator('#city-opt-0 .d').waitFor();
+          await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+          await settle(page);
+          const dial = await page.locator('#sky').boundingBox();
+          assert(dial && dial.width >= 320, 'tablet dial must retain its 320px floor during city search');
+          const result = await page.locator('#city-opt-0').boundingBox();
+          assert(result && result.y >= 0 && result.y + result.height <= viewport.height,
+            'first city result must be fully visible in the tablet frame');
+          // Check the open editor before the modal makes the page inert.
+          await page.locator('#station').click();
+          await page.locator('#stationbar').waitFor({ state: 'hidden' });
+          await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+          await settle(page);
+          await page.locator('#sky').click();
+          await page.locator('#earth-dialog').waitFor({ state: 'visible' });
+          await page.locator('#earth-dialog img').evaluate(img => img.decode());
           await settle(page);
         }
         if (ledgerFrame) {
