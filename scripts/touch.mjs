@@ -73,7 +73,7 @@ const THUMB = 44;
  *  cannot import TypeScript); the shared dial never under 320px on a tablet. */
 const TEXT_FLOOR = 11;
 const CONTENT_FLOOR = 12;
-const CONTENT = ".bay .v,.bay .s,#station-bay .v,.stationbar input,.lrow .n,.lrow .d,.crow .n,.crow .d," +
+const CONTENT = ".bay .v,.bay .s,#station-bay .v,.stationbar input,.city-opt .n,.city-opt .d,#station-status,.citycredit,.lrow .n,.lrow .d,.crow .n,.crow .d," +
   ".prow .pbtn .n,.ptimes,.pwhere,.pcap,.chart-sub,.chart-where,.focus-context,#trouble-text," +
   ".kbtn .kn,.ringecho,.ringhint,.when,.hero i,.bay .k .phase,.timeentry input,.timeentry-note";
 const DIAL_FLOOR = 320;
@@ -222,7 +222,7 @@ const measure = (page) => page.evaluate((STEP) => {
   // whether its ink spills past its own box, past an ancestor that clips, or
   // past the viewport. Measured from a Range over the contents, which is the
   // text's real extent even where `overflow:hidden` would paint less of it.
-  const CONTENT_SEL = ".bay .v,.bay .s,#station-bay .v,.stationbar input,.lrow .n,.lrow .d,.crow .n,.crow .d," +
+  const CONTENT_SEL = ".bay .v,.bay .s,#station-bay .v,.stationbar input,.city-opt .n,.city-opt .d,#station-status,.citycredit,.lrow .n,.lrow .d,.crow .n,.crow .d," +
     ".prow .pbtn .n,.ptimes,.pwhere,.pcap,.chart-sub,.chart-where,.focus-context,#trouble-text," +
     ".kbtn .kn,.ringecho,.ringhint,.when,.hero i,.bay .k .phase,.timeentry input,.timeentry-note";
   const texts = [];
