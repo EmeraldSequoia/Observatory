@@ -44,9 +44,10 @@ export function drawEarth(
   R: number,
   dpr: number,
   earth: SceneEarth,
+  dialRotation = 0,
 ): void {
   const r = R * FACE.earth;
-  const sunDialAngleRad = hourToAngle(earth.sunHours);
+  const sunDialAngleRad = hourToAngle(earth.sunHours) + dialRotation;
 
   // Limb — strongest line on the body.
   ctx.lineWidth = 1.9 * dpr;

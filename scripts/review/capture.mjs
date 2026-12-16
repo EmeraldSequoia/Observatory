@@ -81,7 +81,7 @@ export async function capture(url, output) {
           await page.locator('#site-name').fill('Club field');
           await page.locator('#save-site').click();
           await page.locator('#site-list .recall').waitFor({ state: 'visible' });
-          await page.locator('#observing summary').click();
+          await page.locator('#observing-toggle').click();
           await page.locator('#midnight').check();
           await page.locator('#twilight').waitFor({ state: 'visible' });
         } else if (state === 'tonight') {

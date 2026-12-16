@@ -2,7 +2,22 @@
  * CHK-002 — moon dial positioning conventions, and the terminator the disc draws.
  */
 import { describe, expect, it } from "vitest";
-import { terminatorHalfWidth, moonDialHours } from "./moon";
+import { drawMoon, terminatorHalfWidth, moonDialHours } from "./moon";
+
+it("rotates the orbit without turning the phase disc upside down", () => {
+  let angle = Math.PI;
+  const ctx = {
+    save() {}, restore() {}, beginPath() {}, fill() {}, arc() {},
+    translate() { expect(angle).toBe(Math.PI); },
+    rotate(delta: number) { angle += delta; },
+    ellipse() { expect(angle).toBeCloseTo(0, 12); },
+  } as unknown as CanvasRenderingContext2D;
+  expect.assertions(2);
+  drawMoon(ctx, 160, 1, {
+    hours: 18, phaseAngleDeg: 90, illuminatedFraction: 0.5, waxing: true,
+    orbit: 0.6, upArc: null,
+  }, Math.PI);
+});
 
 describe("moonDialHours", () => {
   it("coincides with the sun at new moon (equal hour angles)", () => {
