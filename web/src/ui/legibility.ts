@@ -20,6 +20,7 @@ export const TARGET_FLOOR_PX = 24;
  * appear in the stylesheet with a font-size, so a renamed class fails loudly. */
 export const CONTENT_SELECTORS: readonly string[] = [
   ".bay .v", ".bay .s", "#station-bay .v", ".stationbar input",
+  ".city-opt .n", ".city-opt .d", "#station-status", ".citycredit",
   ".lrow .n", ".lrow .d", ".crow .n", ".crow .d",
   ".prow .pbtn .n", ".ptimes", ".pwhere", ".pcap", ".chart-sub", ".chart-where",
   ".focus-context", "#trouble-text",

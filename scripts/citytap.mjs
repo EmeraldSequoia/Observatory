@@ -73,6 +73,10 @@ for (const engine of ENGINES) {
       await page.locator("#city-opt-0").waitFor({ state: "attached" });
       assert.equal(await text(page, "#city-opt-0 .n"), "Tokyo");
 
+      const sizes = await page.locator("#city-list .n, #city-list .d").evaluateAll(nodes =>
+        nodes.map(node => parseFloat(getComputedStyle(node).fontSize)));
+      assert(sizes.length >= 2 && sizes.every(size => size >= 12), "city names and details need at least 12px");
+
       // Where the first row is on screen, without moving the page to find out.
       const row = await page.evaluate(() => {
         const r = document.getElementById("city-opt-0").getBoundingClientRect();
