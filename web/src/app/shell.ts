@@ -23,6 +23,8 @@ import type { Scene, SceneMovement, ScenePlanet, SceneRing, SceneRow } from "./s
 import { GLANCE_ROWS } from "./scene-consts";
 import { parseCoordinate, type Station } from "./location";
 import { MODES, stepMode, type Mode } from "./mode";
+import { earthMap, mapPoint } from "./earth-map";
+import { drawMap } from "../ui/earth-map";
 import { screenAction, toggleScreen } from "./fullscreen";
 import { openSites, type SiteBook } from "./sites";
 import { orientedPoint, playback, playbackUnit } from "./playback";
@@ -54,6 +56,15 @@ export const IDS = {
   sunBearing: "sun-bearing",
   moonBearing: "moon-bearing",
   twilight: "twilight",
+  earthOpen: "earth-open",
+  earthDialog: "earth-dialog",
+  earthClose: "earth-close",
+  earthCanvas: "earth-map",
+  earthReading: "earth-reading",
+  earthWhen: "earth-when",
+  earthHome: "earth-home",
+  earthLat: "earth-lat",
+  earthLon: "earth-lon",
   gauges: "gauges",
   gaugeBody: "gauge-body",
   gaugeReading: "gauge-reading",
@@ -641,6 +652,42 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   });
 
   /* ————— paint ————— */
+  const globe = els.earthDialog as HTMLDialogElement | undefined;
+  const mapCanvas = asCanvas(els.earthCanvas);
+  const latitude = asInput(els.earthLat);
+  const longitude = asInput(els.earthLon);
+  let inspected: Scene["earth"]["station"] | null = null;
+  const paintMap = (): void => {
+    if (!globe?.open || !lastScene || !latitude || !longitude) return;
+    const point = inspected ?? lastScene.earth.station;
+    const map = earthMap(lastScene.earth, point);
+    latitude.value = String(point.lat);
+    longitude.value = String(point.lon);
+    setText("earthWhen", lastScene.readouts.when + " · " + lastScene.readouts.zone);
+    if (els.earthReading?.textContent !== map.description) setText("earthReading", map.description);
+    const context = mapCanvas?.getContext("2d");
+    if (context) drawMap(context, map);
+  };
+  const openEarth = (): void => {
+    inspected = null;
+    globe?.showModal();
+    paintMap();
+  };
+  els.earthOpen?.addEventListener("click", openEarth);
+  els.earthClose?.addEventListener("click", () => globe?.close());
+  els.earthHome?.addEventListener("click", () => { inspected = null; paintMap(); });
+  for (const slider of [latitude, longitude]) slider?.addEventListener("input", () => {
+    if (!latitude || !longitude) return;
+    inspected = { lat: latitude.valueAsNumber, lon: longitude.valueAsNumber };
+    paintMap();
+  });
+  mapCanvas?.addEventListener("click", e => {
+    const rect = mapCanvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    inspected = mapPoint((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
+    paintMap();
+  });
+
   const paintGauges = (): void => {
     if (!els.gauges?.hasAttribute("open") || !lastScene) return;
     const choice = (els.gaugeBody as HTMLSelectElement | undefined)?.value;
@@ -657,6 +704,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   const paint = (scene: Scene): void => {
     lastScene = scene;
     paintGauges();
+    paintMap();
     const r = scene.readouts;
     setText("verseText", r.verse);
     setText("verseRef", r.verseRef);
@@ -1273,6 +1321,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     /** The sun drag in progress (app/scrub.ts), and the hours already reported. */
     let drag: DragState | null = null;
     let reportedHours = 0;
+    let pressedEarth = false;
     let pressedRing: string | null = null;
     let pressedAt = { x: 0, y: 0 };
     const point = (e: { clientX: number; clientY: number }): { x: number; y: number } => {
@@ -1321,6 +1370,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     };
     const end = (): void => {
       owner = null;
+      pressedEarth = false;
       drag = null;
       pressedRing = null;
       dial.style.cursor = "default";
@@ -1340,6 +1390,13 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
         e.preventDefault();
         return;
       }
+      if (Math.hypot(p.x, p.y) < R * FACE.earth) {
+        owner = e.pointerId;
+        pressedEarth = true;
+        pressedAt = p;
+        capture(e.pointerId);
+        return;
+      }
       const name = overRing(p);
       if (name === null) return;
       owner = e.pointerId;
@@ -1355,12 +1412,14 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
         return;
       }
       const p = point(e);
-      if (pressedRing !== null) {
+      if (pressedEarth) {
+        if (!isTap(p.x - pressedAt.x, p.y - pressedAt.y, DPR)) pressedEarth = false;
+      } else if (pressedRing !== null) {
         // Once a press has travelled past the slop it is a drag for good:
         // coming back to where it started does not make it a tap again.
         if (!isTap(p.x - pressedAt.x, p.y - pressedAt.y, DPR)) pressedRing = null;
       } else {
-        dial.style.cursor = overSun(p) ? "grab" : overRing(p) !== null ? "pointer" : "default";
+        dial.style.cursor = overSun(p) ? "grab" : (Math.hypot(p.x, p.y) < R * FACE.earth || overRing(p) !== null) ? "pointer" : "default";
       }
     });
     dial.addEventListener("pointerup", (e) => {
@@ -1369,6 +1428,15 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
       // may fold the final move into the release, and the drag would then stop
       // a step short of the finger.
       advance([e]);
+      if (pressedEarth) {
+        const p = point(e);
+        // Open on the completed click. Opening on pointerup lets the same
+        // finger's synthetic click land on the map in the new dialog.
+        if (isTap(p.x - pressedAt.x, p.y - pressedAt.y, DPR)) {
+          dial.addEventListener("click", openEarth, { once: true });
+          dial.addEventListener("pointerdown", () => dial.removeEventListener("click", openEarth), { once: true });
+        }
+      }
       if (pressedRing !== null && lastScene !== null) {
         const p = point(e);
         if (isTap(p.x - pressedAt.x, p.y - pressedAt.y, DPR)) {

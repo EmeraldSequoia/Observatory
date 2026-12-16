@@ -602,6 +602,10 @@
        thumbnail, its numerals unreadable. The dial keeps 320px (DEC-053) and
        the page scrolls instead, as Constellations already does. */
     @media (min-width:721px){
+      /* Keep the dial and its centre reachable on short displays and
+         when tools expand. The instrument can outgrow a single screen. */
+      html[data-mode="day4"] body{overflow-y:auto;height:auto;min-height:100dvh}
+      html[data-mode="day4"] #stage{min-height:clamp(344px,46dvh,640px);contain:size}
       html[data-mode="planets"] body{overflow-y:auto;height:auto;min-height:100dvh}
       /* `contain:size` so the stage is sized by the column and not by the
          canvas it holds — otherwise the dial's last size becomes the stage's
@@ -807,6 +811,15 @@
     .tool-row:has(details[open]){display:block}
     .tool-row summary{list-style:revert}
     .tool-row button{font-size:15px}
+    dialog.explorer{margin:auto;background:var(--print-0);color:var(--ink-hi);width:min(94vw,660px);
+      max-height:92dvh;overflow:auto;padding:16px;border:1px solid var(--ink-mid);border-radius:8px}
+    dialog.explorer::backdrop{background:rgba(0,0,0,.68)}
+    .explorer h2{font:600 20px var(--serif)}
+    .explorer .map{position:relative;margin:12px 0}
+    .map img,.map canvas{display:block;width:100%;height:auto}
+    .map canvas{position:absolute;inset:0;cursor:crosshair}
+    .explorer input{flex:1;min-width:0;height:44px}
+    .explorer label{font-size:16px}
     .gauges{padding:0 0 8px;border-bottom:1px solid var(--hair)}
     .gauges svg{display:block;max-width:440px;width:100%;margin:auto;stroke:var(--ink-mid);fill:none}
     .gauges svg text{stroke:none;fill:var(--ink-hi);text-anchor:middle;font:13px var(--mono)}
@@ -950,6 +963,7 @@
             <button id="sun-peak">Next solar noon</button><span id="sun-bearing"></span>
             <button id="moon-peak">Next Moon peak</button><span id="moon-bearing"></span>
           </div>
+          <button id="earth-open" aria-haspopup="dialog">Explore Earth</button>
           <details id="gauges" class="gauges">
             <summary id="gauge-toggle">Altitude and azimuth</summary>
             <label>Object <select id="gauge-body" aria-label="Gauge object">
@@ -1136,6 +1150,20 @@
       </details>
     </section>
   </main>
+  <dialog id="earth-dialog" class="observing explorer" aria-labelledby="earth-title">
+    <div class="tool-row"><h2 id="earth-title">Day and night</h2><button id="earth-close" autofocus>Close</button></div>
+    <p id="earth-when"></p>
+    <div class="map">
+      <img src="earth-june.png" loading="lazy" width="600" height="300" alt="June Blue Marble reference map of Earth">
+      <canvas width="600" height="300" id="earth-map" aria-label="Day and night map" aria-describedby="earth-reading" role="img"></canvas>
+    </div>
+    <p class="guide">Gold marks the overhead Sun. The white ring marks the point you’re inspecting. Tap the map or move the sliders.</p>
+    <p id="earth-reading" role="status"></p>
+    <label>Latitude <input type="range" id="earth-lat" min="-90" max="90" step="0.1"></label>
+    <label>Longitude <input type="range" id="earth-lon" min="-180" max="180" step="0.1"></label>
+    <button id="earth-home">My station</button>
+    <p class="guide">June Blue Marble reference · shading follows the displayed time. Exploring leaves your station unchanged.</p>
+  </dialog>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

@@ -154,6 +154,12 @@ export async function capture(url, output) {
           await page.locator('#gauges').evaluate((el) => el.scrollIntoView({ block: 'center' }));
           await settle(page);
         }
+        if (state === 'loaded' && viewport.name === 'tablet') {
+          await page.locator('#sky').click();
+          await page.locator('#earth-dialog').waitFor({ state: 'visible' });
+          await page.locator('#earth-dialog img').evaluate(img => img.decode());
+          await settle(page);
+        }
         if (state === 'planets' && viewport.name === 'tablet') {
           await page.locator('#share summary').click();
           await page.locator('#guide-toggle').click();

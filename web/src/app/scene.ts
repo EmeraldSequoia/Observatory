@@ -120,7 +120,13 @@ export interface SceneMoon {
   readonly upArc: { readonly riseHours: number; readonly setHours: number } | null;
 }
 
+export interface EarthPoint {
+  readonly lat: number;
+  readonly lon: number;
+}
 export interface SceneEarth {
+  readonly station: EarthPoint;
+  readonly overhead: EarthPoint;
   /** Where the sun stands on the dial; the night hemisphere faces away. */
   readonly sunHours: number;
 }

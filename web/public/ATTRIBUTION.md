@@ -29,3 +29,11 @@ naked-eye planets have rows in the app today (WI-033a, PLAN.md).
 
 Chart data for the Constellations view has its own attribution in
 `charts/ATTRIBUTION.md`.
+
+## Earth reference
+
+`earth-june.png` is the June Blue Marble map from this repository’s original
+Emerald Observatory resources, `Resources/blueMarble/06@2x.png` at
+`64226a3586382d830da468995fd1d12af33c5122`. The 600 × 300 reference is used
+unchanged throughout the year. Day and night are drawn separately.
+Source and shipped SHA-256 `b3ddd9d0c9465c3de3f09ac323b01aa3eee64c1d538215213ecccd26e51f8a8a`.
