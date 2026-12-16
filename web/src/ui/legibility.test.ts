@@ -182,12 +182,11 @@ describe("the date and time, and the controls that set them (REQ-017, DEC-057)",
     expect(sun).not.toBeNull();
     expect(moon).not.toBeNull();
     // The same two classes, in the same order: `.v` then `.s`.
-    // (The sun's two also carry `jump`: they are its jumps, DEC-057 amended
-    // 2026-12-04. The moon's size and ink come from `.v` and `.s` alone.)
+    // Both bays now jump to the next event.
     expect(tag("rise")).toMatch(/class="v[ "]/);
-    expect(tag("moon-rise")).toContain('class="v"');
+    expect(tag("moon-rise")).toContain('class="v jump"');
     expect(tag("set")).toMatch(/class="s[ "]/);
-    expect(tag("moon-set")).toContain('class="s"');
+    expect(tag("moon-set")).toContain('class="s jump"');
     expect(indexHtml).not.toContain('id="moon-times"');
   });
 

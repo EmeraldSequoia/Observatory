@@ -77,6 +77,9 @@ export async function capture(url, output) {
         if (state === 'month') {
           await page.getByRole('button', { name: 'Forward one month', exact: true }).click();
           await page.waitForFunction(() => document.querySelector('#when')?.textContent?.includes('Oct '));
+          await page.locator('#observing summary').click();
+          await page.locator('#midnight').check();
+          await page.locator('#twilight').waitFor({ state: 'visible' });
         } else if (state === 'tonight') {
           await page.locator('#tonight-toggle').click();
           await page.waitForFunction(() => document.querySelector('#tonight-toggle')?.getAttribute('aria-expanded') === 'true');
@@ -124,7 +127,7 @@ export async function capture(url, output) {
           assert.notDeepEqual(afterCanvas, beforeCanvas, `${state} did not change the rendered canvases`);
         }
         // Clicking scrolls controls into view, so every state is framed from the top
-        // of the page, with one exception. On the phone the header, dial and time
+        // of the page, with two exceptions. On the phone the header, dial and time
         // rail fill the 844 px viewport and the whole TONIGHT section starts below
         // it, so a top-of-page frame of the tonight state repeats phone-loaded.png
         // and shows none of the ledger it opened. That one frame starts at the
@@ -136,6 +139,11 @@ export async function capture(url, output) {
           window.scrollTo({ left: 0, top: Math.round(top), behavior: 'instant' });
         }, ledgerFrame);
         await settle(page);
+        // Frame the rotated dial and observing controls together (DEC-060).
+        if (state === 'month') {
+          await page.locator('#observing').evaluate((el) => el.scrollIntoView({ block: 'end' }));
+          await settle(page);
+        }
         if (ledgerFrame) {
           // A picture cannot fail by itself: the rows must really be in the frame.
           const rows = await page.locator('#tonight-all .lrow').evaluateAll((nodes) => nodes.filter((node) => {

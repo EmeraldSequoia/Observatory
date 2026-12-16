@@ -98,7 +98,9 @@ const EXPECTED = [
   ...["second", "minute", "hour", "day", "phase", "month"].flatMap((unit) => [`Back one ${unit}`, `Forward one ${unit}`]),
   "Return to the present", "Hold the clock where it is",
   // The sun bay's sunrise and sunset, each its jump (DEC-057, amended 2026-12-04).
-  "rise", "set",
+  "rise", "set", "moon-rise", "moon-set",
+  "sun-peak", "moon-peak", "Back one year", "Forward one year", "midnight", "reverse", "play",
+  "observing-toggle", "Playback step",
   // SET TIME and the date-and-time field it opens (DEC-057).
   "time-toggle", "time-input",
   "tonight-toggle",
@@ -111,7 +113,7 @@ const isKey = (c) => c.classes.includes("kbtn");
  *  reach, and why (DEC-053 names these as the documented exceptions).
  *  Everything not listed here must reach THUMB both ways. */
 /** An open planet's RISE, PEAK or SET: a jump that is not the sun bay's (DEC-057, amended 2026-12-04). */
-const isPlanetJump = (c) => c.classes.includes("jump") && c.id !== "rise" && c.id !== "set";
+const isPlanetJump = (c) => c.classes.includes("jump") && !c.id;
 const FLOORS = [
   { match: (c) => c.cell !== null, width: (c) => Math.max(STEPPER, Math.floor(c.cell / 2) - 1), height: THUMB,
     why: `a stepper owns its half of a cell, never under ${STEPPER}px, and the rail has no width to spare on a phone` },
@@ -119,8 +121,8 @@ const FLOORS = [
     why: "the rail's buttons fill their cells above and the planets' own rows are directly below; the slop takes the ledger's padding and no more" },
   { match: (c) => c.id === "set-station" || c.id === "locate", width: 40, height: 34,
     why: "the station editor shares a bay with the moon's readout; 44px here would move the rail every time it opens" },
-  { match: (c) => c.id === "rise" || c.id === "set", width: THUMB, height: 32,
-    why: "the sun's jumps are its bay's two lines (DEC-057, amended 2026-12-04), beside the moon's three; 44px each would grow the plinth on every phone" },
+  { match: (c) => ["rise", "set", "moon-rise", "moon-set"].includes(c.id), width: THUMB, height: 32,
+    why: "the Sun and Moon jumps share their bays (DEC-060); 44px each would grow the plinth on every phone" },
   { match: (c) => c.id === "time-input", width: THUMB, height: THUMB,
     why: "the date-and-time field is a full thumb target (DEC-057)" },
   { match: (c) => c.tag === "input", width: THUMB, height: 32,
@@ -180,11 +182,12 @@ const measure = (page) => page.evaluate((STEP) => {
   const controls = [];
   // The error strip (DEC-041) belongs to trouble.mjs; on a healthy page it is
   // hidden, and WebKit opens it on a ResizeObserver notice it raises as an error.
-  for (const el of document.querySelectorAll("button, [role=button], [role=tab], input")) {
+  for (const el of document.querySelectorAll("button, [role=button], [role=tab], input, summary, select")) {
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0 || el.disabled || el.closest(".trouble") !== null) continue;
     const cell = el.closest(".cell");
-    const m = probe(el);
+    // The whole wrapping label toggles the orientation checkbox.
+    const m = probe(el.id === "midnight" ? el.closest("label") : el);
     controls.push({
       id: el.id, tag: el.tagName.toLowerCase(), classes: [...el.classList],
       label: el.getAttribute("aria-label") ?? (el.id || el.textContent.trim().slice(0, 16)),
@@ -441,7 +444,9 @@ try {
     await page.locator("#time-entry").waitFor({ state: "visible" });
     await page.locator("#time-input").blur();
     await settle(page);
+    await page.locator("#observing-toggle").click();
     const controls = check(vp.name, await measure(page), vp.width);
+    await page.locator("#observing-toggle").click();
     await page.locator("#time-toggle").click();
     await page.locator("#time-entry").waitFor({ state: "hidden" });
     await page.locator("#tonight-toggle").click();

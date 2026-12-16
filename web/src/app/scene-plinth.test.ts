@@ -159,6 +159,8 @@ describe("when the event falls, beside the countdown (REQ-017)", () => {
     const request: SceneRequest = { displayedUnixMillis: t, nowUnixMillis: t, station: { lat: 85, lon: -74 }, lit: null, chart: null };
     const out = sceneReadouts({ frame: frame(t, 85, -74), request });
     expect(out.heroKind).toBe("Polar day or night");
+    expect(out.sunRise).toBe("no sunrise today");
+    expect(out.sunSet).toBe("no sunset today");
     expect(out.heroValue).toBe("");
     expect(out.heroAt).toBe("");
     // The date and time above it do not depend on the sun.
@@ -422,7 +424,7 @@ describe("scenePlanets (REQ-014)", () => {
   it("tells a viewer where to look when a planet is up after dark", () => {
     const up = scenePlanets(input(NIGHT, null)).filter((p) => p.up);
     for (const p of up) {
-      expect(p.where).toMatch(/^\d+° up, [a-z]+$/);
+      expect(p.where).toMatch(/^\d+° up, [a-z]+ · az \d+°$/);
       expect(p.visibility).toMatch(/^Up now/);
     }
   });

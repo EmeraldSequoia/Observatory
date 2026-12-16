@@ -157,6 +157,10 @@ export interface SceneReadouts {
   readonly heroAt: string;
   /** "readouts in CDT — …" when the device clock is not the station's; else "". */
   readonly zoneNote: string;
+  /** Observing details at the displayed instant and on its local calendar date. */
+  readonly sunBearing: string;
+  readonly moonBearing: string;
+  readonly twilight: string;
   readonly sunRise: string;
   readonly sunSet: string;
   readonly moonPhase: string;

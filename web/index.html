@@ -536,6 +536,8 @@
     .jump:hover{border-color:var(--ink-mid)}
     .bay .jump{min-height:32px;padding:0 6px;margin-left:-7px;width:calc(100% + 7px)}
     .bay .v.jump{margin-top:3px}
+    /* Keep the rail still when a missing event replaces a timestamp. */
+    .bay .jump:has(.prose){font:600 14px/1.1 var(--serif);text-wrap:balance}
     .bay .s.jump{margin-top:3px}
     .ptimes .jump{display:inline-flex;align-items:center;width:auto;min-height:44px;
       min-width:44px;padding:0 10px;color:var(--ink-hi)}
@@ -759,6 +761,23 @@
       .ledger-h, .section{page-break-after:avoid}
       thead{display:table-header-group}
     }
+    .observing{border-top:1px solid var(--hair);color:var(--ink-hi);font-size:15px}
+    .observing summary{cursor:pointer;font:700 12px/44px var(--caps);letter-spacing:.12em;text-transform:uppercase}
+    .observing p{margin:8px 0;font:16px/1.45 var(--serif)}
+    .observing input{accent-color:var(--sunlight)}
+    .bearings span{font:16px/1.35 var(--serif)}
+    .observing .guide{font-size:15px;color:var(--ink-mid)}
+    .observing button,.observing select,.observing label{color:inherit;font:inherit;min-height:44px;padding:0 6px}
+    .observing button,.observing select{border:1px solid var(--hair);background:transparent;border-radius:4px}
+    .observing button:hover,.observing button[aria-pressed=true]{color:var(--sunlight);border-color:currentColor}
+    .observing option{color:CanvasText;background:Canvas}
+    .observing label{padding:0}
+    .observing label,.playback{display:flex;align-items:center;gap:6px}
+    .playback{flex-wrap:wrap;margin:8px 0}
+    .playback button{flex:1 0 auto}
+    .bearings{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px 12px}
+    .observing button{touch-action:manipulation;user-select:none;cursor:pointer}
+    @media print{.observing{display:none}}
   </style>
 </head>
 <body>
@@ -810,8 +829,8 @@
           <!-- The moon's rise and set in the sun's own shape (REQ-017); the
                phase rides the key. -->
           <div class="k">MOON <span class="phase" id="moon">—</span></div>
-          <div class="v" id="moon-rise">—</div>
-          <div class="s" id="moon-set"></div>
+          <button class="v jump" id="moon-rise" data-jump="rise">—</button>
+          <button class="s jump" id="moon-set" data-jump="set"></button>
         </div>
         <div class="bay" id="station-bay">
           <div class="k">STATION</div>
@@ -843,7 +862,31 @@
           <p class="timeentry-note" id="time-entry-note">The dial follows what you enter. NOW returns to the present.</p>
         </div>
       </div>
-      <section class="ledger tonight" aria-label="Constellations tonight">
+      <p class="jumpnote" role="status" id="jump-feedback" hidden></p>
+        <details class="observing" id="observing">
+          <summary id="observing-toggle">Observing tools</summary>
+          <div class="bearings">
+            <button id="sun-peak">Next solar noon</button><span id="sun-bearing"></span>
+            <button id="moon-peak">Next Moon peak</button><span id="moon-bearing"></span>
+          </div>
+          <p>Astronomical twilight · <span id="twilight"></span></p>
+          <p class="guide">Rise, peak and set buttons go to the next event. Hold an arrow to repeat.</p>
+          <div class="playback">
+            <button id="prev-year" aria-label="Back one year">‹ Year</button>
+            <button id="next-year" aria-label="Forward one year">Year ›</button>
+            <label><input id="midnight" type="checkbox"> Midnight on top</label>
+          </div>
+          <div class="playback">
+            <label>Play by <select id="pace" aria-label="Playback step">
+              <option value="minute">minute</option><option value="hour" selected>hour</option>
+              <option value="day">day</option><option value="month">month</option>
+              <option value="year">year</option>
+            </select></label>
+            <button id="reverse" aria-pressed="false">Reverse</button>
+            <button id="play" aria-pressed="false">Play</button>
+          </div>
+        </details>
+        <section class="ledger tonight" aria-label="Constellations tonight">
         <div class="ledger-h">
           <button id="tonight-toggle" aria-expanded="false" aria-controls="tonight-all">TONIGHT</button>
           <em id="tonight-note"></em>
