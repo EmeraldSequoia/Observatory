@@ -51,6 +51,7 @@ export const IDS = {
   zoneNote: "zone-note",
   passion: "passion",
   observing: "observing",
+  observingToggle: "observing-toggle",
   sunBearing: "sun-bearing",
   moonBearing: "moon-bearing",
   twilight: "twilight",
@@ -753,6 +754,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
           : null;
         if (next === null) return;
         e.preventDefault();
+        motion.stop();
         handlers.onMode(next);
         tabs.get(next)?.focus();
       });
@@ -920,15 +922,16 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   }, true);
   doc.addEventListener("input", motion.stop, true);
   dial?.addEventListener("pointerdown", motion.stop);
-  els.observing?.addEventListener("toggle", () => {
-    if (!els.observing?.hasAttribute("open")) motion.stop();
+  els.observingToggle?.addEventListener("click", () => {
+    if (!els.observing) return;
+    els.observing.hidden = !els.observing.hidden;
+    els.observingToggle?.setAttribute("aria-expanded", String(!els.observing.hidden));
   });
   const top = els.midnight as HTMLInputElement | undefined;
   if (top) {
     top.checked = midnight;
     top.addEventListener("change", () => {
-      midnight = top.checked;
-      handlers.onOrientation(midnight);
+      handlers.onOrientation(top.checked);
     });
   }
   if (els.prevYear) motion.arrow(els.prevYear, () => handlers.onStep("year", -1));
@@ -1265,7 +1268,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
       return orientedPoint(
         (e.clientX - rect.left) * DPR - W / 2,
         (e.clientY - rect.top) * DPR - W / 2,
-        midnight,
+        top?.checked ?? midnight,
       );
     };
     const overSun = (p: { x: number; y: number }): boolean =>
