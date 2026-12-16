@@ -854,6 +854,12 @@
     #orbit-dialog .tool-row button{white-space:nowrap}
     #orbit-when{min-width:0;text-align:center}
     #orbit-chart{touch-action:manipulation;display:block;width:min(100%,400px);height:auto;margin:auto}
+    @media screen and (min-width:560px) and (max-height:640px){
+      #orbit-dialog[open]{display:grid;grid-template-columns:clamp(250px,68dvh,300px) minmax(0,1fr);
+        column-gap:14px;align-items:start}
+      #orbit-dialog > :not(canvas){grid-column:2}
+      #orbit-chart{grid-column:1;grid-row:1/6;position:sticky;top:0;margin:0}
+    }
     #orbit-list{padding-left:2em;font:15px/1.65 var(--mono);font-variant-numeric:tabular-nums}
     .explorer h2{font:600 20px var(--serif)}
     .explorer .map{position:relative;margin:12px 0}
@@ -1199,9 +1205,9 @@
     <p class="guide">Look down from ecliptic north. Planets move counterclockwise. Rings are evenly spaced and planets enlarged for clarity.</p>
     <canvas id="orbit-chart" width="800" height="800" role="img" aria-label="Planet positions around the Sun" aria-describedby="orbit-list"></canvas>
     <div class="tool-row">
-      <button id="orbit-back" aria-label="Previous month">−1 mo</button>
-      <span id="orbit-when" role="status"></span>
-      <button id="orbit-forward" aria-label="Next month">+1 mo</button>
+      <button id="orbit-back" aria-label="−1 mo, previous month">−1 mo</button>
+      <span id="orbit-when"></span>
+      <button id="orbit-forward" aria-label="+1 mo, next month">+1 mo</button>
     </div>
     <p class="guide">Step the observatory clock and compare Mercury with Neptune. Longitude starts at the right. One AU is the mean Earth–Sun distance.</p>
     <ol id="orbit-list"></ol>
