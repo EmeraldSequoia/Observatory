@@ -94,7 +94,7 @@ const CLEARANCE = 2;
 const TABS = ["tab-day4", "tab-constellations", "tab-planets"];
 const EXPECTED = [
   ...TABS,
-  "station", "Latitude", "Longitude", "set-station", "locate",
+  "Site name", "save-site", "station", "Latitude", "Longitude", "set-station", "locate",
   // The city search (DEC-060). Its GeoNames credit is a link, which
   // legible-spec.mjs holds to the 24px floor; its results are options, which
   // citysearch.mjs holds to 44px.

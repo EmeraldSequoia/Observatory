@@ -77,6 +77,10 @@ export async function capture(url, output) {
         if (state === 'month') {
           await page.getByRole('button', { name: 'Forward one month', exact: true }).click();
           await page.waitForFunction(() => document.querySelector('#when')?.textContent?.includes('Oct '));
+          await page.locator('#station').click();
+          await page.locator('#site-name').fill('Club field');
+          await page.locator('#save-site').click();
+          await page.locator('#site-list .recall').waitFor({ state: 'visible' });
           await page.locator('#observing summary').click();
           await page.locator('#midnight').check();
           await page.locator('#twilight').waitFor({ state: 'visible' });
@@ -139,9 +143,9 @@ export async function capture(url, output) {
           window.scrollTo({ left: 0, top: Math.round(top), behavior: 'instant' });
         }, ledgerFrame);
         await settle(page);
-        // Frame the rotated dial and observing controls together (DEC-062).
+        // Frame the saved station with the observing controls (DEC-063).
         if (state === 'month') {
-          await page.locator('#observing').evaluate((el) => el.scrollIntoView({ block: 'end' }));
+          await page.locator('#sites').evaluate((el) => el.scrollIntoView({ block: 'center' }));
           await settle(page);
         }
         if (ledgerFrame) {

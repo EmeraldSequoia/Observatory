@@ -60,7 +60,9 @@ function nameStation(): void {
     : cities === null ? undefined : placeName(cities, station.lat, station.lon).text;
 }
 /** A new station: remembered, its clock in use, its name worked out. */
+let stationRevision = 0;
 function moveStation(next: Station): void {
+  stationRevision++;
   station = next;
   saveStation(station);
   useZone(station.tz);
@@ -233,6 +235,7 @@ const shell = bind(document, {
   },
   onStation: (next: Station) => {
     moveStation(next);
+    shell.showStation(station);
     shell.stationStatus("");
     tick();
   },
@@ -261,15 +264,17 @@ const shell = bind(document, {
       return;
     }
     shell.stationStatus("locating…");
+    const revision = ++stationRevision;
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (revision !== stationRevision) return;
         // A located spot keeps the device's clock: it is where the device is.
         moveStation({ lat: pos.coords.latitude, lon: pos.coords.longitude });
         shell.showStation(station);
         shell.stationStatus("");
         tick();
       },
-      () => shell.stationStatus("location denied — enter coordinates"),
+      () => { if (revision === stationRevision) shell.stationStatus("location denied — enter coordinates"); },
     );
   },
   onLit: (name: string | null) => {

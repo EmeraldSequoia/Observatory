@@ -23,6 +23,7 @@ import type { Scene, SceneMovement, ScenePlanet, SceneRing, SceneRow } from "./s
 import { GLANCE_ROWS } from "./scene-consts";
 import { parseCoordinate, type Station } from "./location";
 import { MODES, stepMode, type Mode } from "./mode";
+import { openSites, type SiteBook } from "./sites";
 import { orientedPoint, playback, playbackUnit } from "./playback";
 import { STEP_UNITS, type JumpBody, type JumpKind, type StepUnit } from "./timecontrol";
 import { beginDrag, hitSun, moveDrag, type DragState } from "./scrub";
@@ -69,6 +70,12 @@ export const IDS = {
   station: "station",
   stationBay: "station-bay",
   stationBar: "stationbar",
+  sites: "sites",
+  siteCurrent: "site-current",
+  siteName: "site-name",
+  saveSite: "save-site",
+  siteNotice: "site-notice",
+  siteList: "site-list",
   latIn: "lat-in",
   lonIn: "lon-in",
   cityIn: "city-in",
@@ -962,6 +969,8 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   const cityList = els.cityList;
   const setBayOpen = (open: boolean): void => {
     bay?.classList.toggle("open", open);
+    if (els.sites) els.sites.hidden = !open;
+    if (open) renderSites(openSites(siteStore));
     els.station?.setAttribute("aria-expanded", String(open));
     // A name is what most people know of where they are: the search comes first.
     if (open) (cityIn ?? latIn)?.focus();
@@ -1075,6 +1084,55 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
     if (lonIn !== null) lonIn.value = String(Number(station.lon.toFixed(4)));
     setBayOpen(false);
   };
+  // Read localStorage lazily, since even access to the property can throw.
+  const siteStore = {
+    getItem: (key: string) => win.localStorage.getItem(key),
+    setItem: (key: string, value: string) => win.localStorage.setItem(key, value),
+  };
+  const siteName = asInput(els.siteName);
+  let book: SiteBook;
+  const describeSite = (s: Station): string =>
+    `${s.lat.toFixed(4)}, ${s.lon.toFixed(4)} · ${s.tz ?? "device time"}`;
+  const renderSites = (next: SiteBook): void => {
+    book = next;
+    setText("siteCurrent", shownStation ? `Current · ${describeSite(shownStation)}` : "");
+    setText("siteNotice", book.notice);
+    els.siteList?.replaceChildren();
+    for (const site of book.sites) {
+      const row = doc.createElement("div");
+      row.className = "site-row";
+      const recall = doc.createElement("button");
+      recall.className = "recall";
+      recall.textContent = site.name;
+      const info = doc.createElement("small");
+      info.textContent = describeSite(site.station);
+      recall.append(info);
+      recall.addEventListener("click", () => {
+        handlers.onStation(site.station);
+        els.station?.focus();
+      });
+      const remove = doc.createElement("button");
+      remove.textContent = "Remove";
+      remove.setAttribute("aria-label", `Remove ${site.name}`);
+      remove.addEventListener("click", () => {
+        if (!win.confirm(`Remove “${site.name}” from saved sites on this device?`)) return;
+        renderSites(book.remove(site));
+        siteName?.focus();
+      });
+      row.append(recall, remove);
+      els.siteList?.append(row);
+    }
+  };
+  const saveCurrent = (): void => {
+    if (!shownStation || !siteName || !book) return;
+    const next = book.save(siteName.value, shownStation);
+    if (next.sites.length > book.sites.length) siteName.value = "";
+    renderSites(next);
+  };
+  els.saveSite?.addEventListener("click", saveCurrent);
+  siteName?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.isComposing) saveCurrent();
+  });
   els.station?.addEventListener("click", () => {
     setBayOpen(!(bay?.classList.contains("open") ?? false));
   });
@@ -1243,7 +1301,9 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
       const h = Math.round(stage.getBoundingClientRect().height);
       if (h === lastH) return; // ignore the resize we just caused ourselves
       lastH = h;
-      handlers.onResize();
+      // Fitting the dial can resize the observed stage. Defer that write until
+      // WebKit has delivered this frame's layout notifications.
+      win.requestAnimationFrame(() => handlers.onResize());
     }).observe(stage);
   }
 
