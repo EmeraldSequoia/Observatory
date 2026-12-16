@@ -596,12 +596,10 @@
        thumbnail, its numerals unreadable. The dial keeps 320px (DEC-053) and
        the page scrolls instead, as Constellations already does. */
     @media screen and (min-width:721px){
-      /* On a short landscape phone keep the Earth reachable without
-         changing the resting tablet layout (DEC-057, DEC-068). */
-      @media (max-height:600px){
-        html[data-mode="day4"] body{overflow-y:auto;height:auto;min-height:100dvh}
-        html[data-mode="day4"] #stage{min-height:344px;contain:size}
-      }
+      /* When the stacked controls would shrink the dial, let the page
+         scroll instead. Tall tablets still fit without scrolling (DEC-070). */
+      html[data-mode="day4"] body{overflow-y:auto}
+      html[data-mode="day4"] #stage{min-height:344px;contain:size}
       /* Only the tablet canvas sizes itself from the stage. On phones the
          stage must grow around the viewport-sized dial, even in fullscreen. */
       html[data-mode="day4"]:fullscreen body{overflow-y:auto;height:auto;min-height:100dvh}
