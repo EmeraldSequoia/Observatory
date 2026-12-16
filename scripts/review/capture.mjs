@@ -155,6 +155,11 @@ export async function capture(url, output) {
           await settle(page);
         }
         if (state === 'loaded' && viewport.name === 'tablet') {
+          await page.locator('#observing-toggle').click();
+          await page.locator('#orbit-open').click();
+          await page.locator('#orbit-list li').nth(7).waitFor();
+          await page.locator('#orbit-close').click();
+          await page.locator('#observing-toggle').click();
           await page.locator('#sky').click();
           await page.locator('#earth-dialog').waitFor({ state: 'visible' });
           await page.locator('#earth-dialog img').evaluate(img => img.decode());

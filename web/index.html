@@ -814,6 +814,10 @@
     dialog.explorer{margin:auto;background:var(--print-0);color:var(--ink-hi);width:min(94vw,660px);
       max-height:92dvh;overflow:auto;padding:16px;border:1px solid var(--ink-mid);border-radius:8px}
     dialog.explorer::backdrop{background:rgba(0,0,0,.68)}
+    #orbit-dialog .tool-row button{white-space:nowrap}
+    #orbit-when{min-width:0;text-align:center}
+    #orbit-chart{touch-action:manipulation;display:block;width:min(100%,400px);height:auto;margin:auto}
+    #orbit-list{padding-left:2em;font:15px/1.65 var(--mono);font-variant-numeric:tabular-nums}
     .explorer h2{font:600 20px var(--serif)}
     .explorer .map{position:relative;margin:12px 0}
     .map img,.map canvas{display:block;width:100%;height:auto}
@@ -963,6 +967,7 @@
             <button id="sun-peak">Next solar noon</button><span id="sun-bearing"></span>
             <button id="moon-peak">Next Moon peak</button><span id="moon-bearing"></span>
           </div>
+          <button id="orbit-open" aria-haspopup="dialog">Solar system</button>
           <button id="earth-open" aria-haspopup="dialog">Explore Earth</button>
           <details id="gauges" class="gauges">
             <summary id="gauge-toggle">Altitude and azimuth</summary>
@@ -1150,6 +1155,18 @@
       </details>
     </section>
   </main>
+  <dialog id="orbit-dialog" class="observing explorer" aria-labelledby="orbit-title">
+    <div class="tool-row"><h2 id="orbit-title">Around the Sun</h2><button id="orbit-close" autofocus>Close</button></div>
+    <p class="guide">Look down from ecliptic north. Planets move counterclockwise. Rings are evenly spaced and planets enlarged for clarity.</p>
+    <canvas id="orbit-chart" width="800" height="800" role="img" aria-label="Planet positions around the Sun" aria-describedby="orbit-list"></canvas>
+    <div class="tool-row">
+      <button id="orbit-back" aria-label="Previous month">−1 mo</button>
+      <span id="orbit-when" role="status"></span>
+      <button id="orbit-forward" aria-label="Next month">+1 mo</button>
+    </div>
+    <p class="guide">Step the observatory clock and compare Mercury with Neptune. Longitude starts at the right. One AU is the mean Earth–Sun distance.</p>
+    <ol id="orbit-list"></ol>
+  </dialog>
   <dialog id="earth-dialog" class="observing explorer" aria-labelledby="earth-title">
     <div class="tool-row"><h2 id="earth-title">Day and night</h2><button id="earth-close" autofocus>Close</button></div>
     <p id="earth-when"></p>

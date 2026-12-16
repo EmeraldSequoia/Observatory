@@ -24,6 +24,7 @@ import { GLANCE_ROWS } from "./scene-consts";
 import { parseCoordinate, type Station } from "./location";
 import { MODES, stepMode, type Mode } from "./mode";
 import { earthMap, mapPoint } from "./earth-map";
+import { drawOrrery } from "../ui/orrery";
 import { drawMap } from "../ui/earth-map";
 import { screenAction, toggleScreen } from "./fullscreen";
 import { openSites, type SiteBook } from "./sites";
@@ -56,6 +57,14 @@ export const IDS = {
   sunBearing: "sun-bearing",
   moonBearing: "moon-bearing",
   twilight: "twilight",
+  orbitOpen: "orbit-open",
+  orbitClose: "orbit-close",
+  orbitDialog: "orbit-dialog",
+  orbitChart: "orbit-chart",
+  orbitList: "orbit-list",
+  orbitWhen: "orbit-when",
+  orbitBack: "orbit-back",
+  orbitForward: "orbit-forward",
   earthOpen: "earth-open",
   earthDialog: "earth-dialog",
   earthClose: "earth-close",
@@ -168,6 +177,7 @@ export const IDS = {
 export interface ShellHandlers {
   /** Rotate the time scale and its pointer coordinates together. */
   readonly onOrientation: (midnight: boolean) => void;
+  readonly onOrbits: (open: boolean) => void;
   readonly onStep: (unit: StepUnit, dir: 1 | -1) => boolean;
   /** A jump (DEC-057, amended 2026-12-04): the viewer pressed the sun bay's
    * sunrise or sunset, or an open planet row's RISE, PEAK or SET, and asks
@@ -652,6 +662,27 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
   });
 
   /* ————— paint ————— */
+  const orrery = els.orbitDialog as HTMLDialogElement | undefined;
+  els.orbitOpen?.addEventListener("click", () => {
+    orrery?.showModal();
+    handlers.onOrbits(true);
+  });
+  els.orbitClose?.addEventListener("click", () => orrery?.close());
+  orrery?.addEventListener("close", () => handlers.onOrbits(false));
+  els.orbitBack?.addEventListener("click", () => handlers.onStep("month", -1));
+  els.orbitForward?.addEventListener("click", () => handlers.onStep("month", 1));
+  const paintOrbits = (scene: Scene): void => {
+    if (!orrery?.open || !els.orbitList) return;
+    const ctx = asCanvas(els.orbitChart)?.getContext("2d");
+    if (ctx) drawOrrery(ctx, scene.orbits);
+    setText("orbitWhen", scene.readouts.when + " · " + scene.readouts.zone);
+    for (const [i, dot] of scene.orbits.entries()) {
+      const list = els.orbitList;
+      const item = list.children[i] ?? list.appendChild(list.ownerDocument.createElement("li"));
+      if (item.textContent !== dot.reading) item.textContent = dot.reading;
+    }
+  };
+
   const globe = els.earthDialog as HTMLDialogElement | undefined;
   const mapCanvas = asCanvas(els.earthCanvas);
   const latitude = asInput(els.earthLat);
@@ -703,6 +734,7 @@ export function bind(doc: Document, handlers: ShellHandlers, midnight = false): 
 
   const paint = (scene: Scene): void => {
     lastScene = scene;
+    paintOrbits(scene);
     paintGauges();
     paintMap();
     const r = scene.readouts;

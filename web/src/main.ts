@@ -168,6 +168,7 @@ window.addEventListener("unhandledrejection", (event: PromiseRejectionEvent) => 
 });
 
 /* ————— the shell ————— */
+let showOrbits = false;
 const shell = bind(document, {
   onOrientation: (value) => {
     midnight = value;
@@ -176,6 +177,7 @@ const shell = bind(document, {
     } catch { /* Keep the choice for this visit. */ }
     tick();
   },
+  onOrbits: (open) => { showOrbits = open; tick(); },
   onStep: (unit: StepUnit, dir: 1 | -1) => {
     const state = clockAt(Date.now(), offsetMillis, frozenAt);
     const target = stepTime(state.displayedUnixMillis, unit, dir);
@@ -414,6 +416,7 @@ function paintChart(): void {
 function currentScene(): Scene {
   const clock = clockAt(Date.now(), offsetMillis, frozenAt);
   return scene({
+    showOrbits,
     displayedUnixMillis: clock.displayedUnixMillis,
     nowUnixMillis: clock.nowUnixMillis,
     station,
