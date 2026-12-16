@@ -798,7 +798,10 @@
     .sites input::placeholder{color:var(--ink-mid)}
     @media print{.sites{display:none}}
     /* Stargazer already has a TOOLS door. Keep its resting dial intact (DEC-026). */
-    html[data-mode="day4"]:has(#observing[hidden]) #view-options{display:none}
+    html[data-mode="day4"]:not(:fullscreen):has(#observing[hidden]) #view-options{display:none}
+    html[data-mode="day4"]:fullscreen:has(#observing[hidden]) :is(#share,#field-guide){display:none}
+    html[data-mode="day4"]:fullscreen body{overflow-y:auto;height:auto;min-height:100dvh}
+    html[data-mode="day4"]:fullscreen #stage{min-height:344px;contain:size}
     .view-tools{position:relative;flex:none;width:min(100%,820px);margin:0 auto;padding:0 var(--pad) 12px;box-sizing:border-box}
     .view-tools input[type=url]{width:100%;box-sizing:border-box;color:inherit;background:transparent;
       border:1px solid var(--hair);font:16px var(--mono);min-height:44px}
@@ -816,7 +819,7 @@
     .field-guide svg{width:100%;fill:none;stroke:var(--sunlight);stroke-width:1.5;stroke-linecap:round}
     .field-guide svg text{fill:var(--ink-hi);stroke:none;font:13px var(--mono);text-anchor:middle}
     .field-guide strong{display:block;color:var(--sunlight)}
-    #screen-notice:empty{display:none}
+    .observing #screen-notice:empty{margin:0}
     .observing{border-top:1px solid var(--hair);color:var(--ink-hi);font-size:15px}
     @media screen and (min-width:721px){
       .rail-acts :is(#now,#freeze,#time-toggle,#observing-toggle){padding-inline:5px;letter-spacing:.08em;min-width:46px}
@@ -1089,9 +1092,9 @@
           <svg aria-hidden="true" viewBox="0 0 96 96">
             <circle cx="48" cy="48" r="31"/><path d="M48 48 70 26 M36 21Q48 15 60 21l-3-6m3 6-7 1"/>
             <circle cx="70" cy="26" r="5" fill="currentColor"/>
-            <text x="48" y="12">12</text><text x="48" y="94">0</text>
+            <text x="48" y="12">12</text><text x="48" y="94">12</text>
           </svg>
-          <figcaption><strong>One turn is one day</strong>Read clockwise. Noon starts at the top. Drag the Sun to change time, or switch to midnight at the top in Observing tools.</figcaption>
+          <figcaption><strong>One turn is one day</strong>In Stargazer, read clockwise from noon at the top. Drag the Sun to change time. Open TOOLS to put midnight at the top instead.</figcaption>
         </figure>
         <figure>
           <svg aria-hidden="true" viewBox="0 0 96 96">
@@ -1099,7 +1102,7 @@
             <path d="M14 50 17 61M14 50 5 56M82 56 82 67 73 62"/>
             <text x="13" y="86">E</text><text x="83" y="86">W</text>
           </svg>
-          <figcaption><strong>Find the next event</strong>Tap a rise or set time to jump forward. Peak marks the meridian crossing. Use HOLD to keep that instant, or NOW to return to live time.</figcaption>
+          <figcaption><strong>Find the next event</strong>Tap a rise or set time to jump forward. Peak marks the meridian crossing. In Stargazer, use HOLD to keep that instant or NOW to return to live time.</figcaption>
         </figure>
         <figure>
           <svg aria-hidden="true" viewBox="0 0 96 96">
@@ -1107,7 +1110,7 @@
             <text x="48" y="14">N</text><text x="87" y="53">E</text>
             <text x="48" y="93">S</text><text x="8" y="53">W</text>
           </svg>
-          <figcaption><strong>Point in the right direction</strong>Azimuth runs clockwise from north. East is 90°. Altitude starts at the horizon and reaches 90° overhead. Check Planets for a bearing or Constellations for a star pattern.</figcaption>
+          <figcaption><strong>Point in the right direction</strong>Azimuth runs clockwise from north. East is 90° on this compass. The star chart puts east on the left because you look up at the sky. Altitude starts at the horizon and reaches 90° overhead. Check Planets for a bearing or Constellations for a star pattern.</figcaption>
         </figure>
         <p>In Stargazer, tap the station name to search for a city or save a site. Selecting a city also changes the clock to local time there.</p>
       </details>
