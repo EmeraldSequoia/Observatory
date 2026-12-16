@@ -188,6 +188,8 @@ export async function capture(url, output) {
           await page.locator('#sky').click();
           await page.locator('#earth-dialog').waitFor({ state: 'visible' });
           await page.locator('#earth-dialog img').evaluate(img => img.decode());
+          assert(await page.locator('#earth-map').evaluate(el => getComputedStyle(el).touchAction === 'manipulation'),
+            'the map should allow scrolling and pinch zoom');
           await settle(page);
         }
         if (ledgerFrame) {

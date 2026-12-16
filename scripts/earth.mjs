@@ -22,10 +22,20 @@ for (const engine of [chromium, webkit]) {
       await el("#earth-dialog").waitFor();
       await el("#earth-dialog img").evaluate(img => img.decode());
       await page.evaluate(() => document.fonts.ready);
+      if (engine === chromium && width === 390)
+        await page.screenshot({ path: "web/.shots/earth-phone.png" });
       const initial = await el("#earth-reading").textContent();
       assert.match(initial, /40.0°N 74.0°W/, "opening touch changed the inspection point");
       await el("#earth-map").evaluate(map => map.scrollIntoView({ block: "center", behavior: "instant" }));
-      await el("#earth-map").tap();
+      const map = el("#earth-map");
+      assert.equal(await map.evaluate(e => getComputedStyle(e).touchAction), "manipulation",
+        "the map must let a vertical swipe scroll the dialog");
+      const box = await map.boundingBox();
+      for (const [fraction, side] of [[2 / 3, /°E .*above/], [1 / 6, /°W .*below/]]) {
+        await page.touchscreen.tap(box.x + box.width * fraction, box.y + box.height / 2);
+        assert.match(await el("#earth-reading").innerText(), side, "east and west must match the map");
+      }
+      await map.tap();
       // Pixel rounding can move a tap one degree on the narrow map.
       assert(Math.abs(Number(await el("#earth-lat").inputValue())) <= 1, "tap missed equator");
       assert(Math.abs(Number(await el("#earth-lon").inputValue())) <= 1, "tap missed Greenwich");
@@ -44,6 +54,9 @@ for (const engine of [chromium, webkit]) {
       await el("#earth-dialog").waitFor();
       await page.keyboard.press("Escape");
       await el("#earth-dialog").waitFor({ state: "hidden" });
+      await el("#tab-planets").click();
+      await el("#sky").tap();
+      assert(await el("#earth-dialog").isHidden(), "Earth must open only in Stargazer");
       console.log(engine.name(), width, "Earth passed");
       await page.close();
     }
