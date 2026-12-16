@@ -165,6 +165,12 @@ try {
     assert.match(await text(page, "#zone"), /^(GMT\+9|JST)$/);
     say("after reload: still Tokyo, on Tokyo's clock");
 
+    await page.locator("#station").click();
+    await page.locator("#set-station").click();
+    await page.locator("#stationbar").waitFor({ state: "hidden" });
+    assert.equal(await text(page, "#timeline"), "9:37 am", "unchanged city keeps its clock");
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("day4-observatory.station")).tz), "Asia/Tokyo");
+
     // 4. No match says so, in the status line, and shows no list.
     await page.locator("#station").click();
     await page.locator("#city-in").pressSequentially("qqqzzz", { delay: 10 });
@@ -227,6 +233,15 @@ try {
     // 7. The city file never arrives. The browser logs the failed request; nothing else may.
     await withoutList(browser, vp, "refused", (route) => route.abort("failed"), /^console: Failed to load resource/);
     say("city file refused: named by coordinates, search says so, coordinates still set the station");
+
+    await withoutList(browser, vp, "unsupported zone", async (route) => {
+      const response = await route.fetch();
+      const file = JSON.parse(await response.text());
+      const tokyo = file.zones.indexOf("Asia/Tokyo");
+      assert(tokyo >= 0);
+      file.zones[tokyo] = "Nowhere/X";
+      await route.fulfill({ response, body: JSON.stringify(file) });
+    }, /^$/);
 
     // 8. The city file arrives with one area index out of range: the whole file is refused.
     let tampered = false;

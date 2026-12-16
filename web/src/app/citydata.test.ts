@@ -67,6 +67,10 @@ describe("the check a city file must pass", () => {
     expect(parseCities(broken((f) => { f["areas"] = Array.from({ length: 20_001 }, () => "|0|0"); }))).toBeNull();
     expect(parseCities(broken((f) => { f["cities"] = Array.from({ length: 100_001 }, () => "A||0|0|0"); }))).toBeNull();
   });
+  it("refuses a plausible zone missing from this runtime", () => {
+    expect(parseCities(broken((f) => { f["zones"] = ["Nowhere/X", "Europe/Zurich"]; }))).toBeNull();
+  });
+
   it("refuses a zone or country that is not shaped like one", () => {
     for (const zone of ["", "America/Chicago; DROP", "../etc/passwd", "a/b/c/d/e", "Z".repeat(33), "Europe/Zürich"]) {
       expect(parseCities(broken((f) => { f["zones"] = [zone, "Europe/Zurich"]; }))).toBeNull();
