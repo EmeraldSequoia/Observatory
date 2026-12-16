@@ -725,7 +725,7 @@
       #now,#freeze,#time-toggle{flex:1 1 0}
     }
     @media screen and (min-width:1024px) and (orientation:landscape){
-      html[data-mode="day4"] body{overflow:visible}
+      html[data-mode="day4"] body{overflow:visible;height:auto;min-height:100dvh}
       html[data-mode="day4"] main{display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);
         max-width:1480px;width:100%;margin:0 auto;align-items:start;align-content:start}
       html[data-mode="day4"] .view-tools{grid-column:1/-1}
