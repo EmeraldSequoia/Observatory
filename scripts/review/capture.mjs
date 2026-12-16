@@ -148,6 +148,11 @@ export async function capture(url, output) {
           await page.locator('#sites').evaluate((el) => el.scrollIntoView({ block: 'center' }));
           await settle(page);
         }
+        if (state === 'planets' && viewport.name === 'tablet') {
+          await page.locator('#share summary').click();
+          await page.locator('#share').evaluate((el) => el.scrollIntoView({ block: 'end' }));
+          await settle(page);
+        }
         if (ledgerFrame) {
           // A picture cannot fail by itself: the rows must really be in the frame.
           const rows = await page.locator('#tonight-all .lrow').evaluateAll((nodes) => nodes.filter((node) => {

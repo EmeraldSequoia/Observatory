@@ -192,7 +192,7 @@
       padding:0 var(--pad) clamp(8px,1.2vh,14px);position:relative}
     /* The plinth stands on clean ground: the firmament fades out beneath
        it so type never competes with stars. */
-    .plinth::before{content:"";position:absolute;left:50%;width:100vw;transform:translateX(-50%);top:-36px;bottom:0;
+    .plinth::before,.view-tools::before{content:"";position:absolute;left:50%;width:100vw;transform:translateX(-50%);top:-36px;bottom:0;
       z-index:-1;pointer-events:none;
       background:linear-gradient(180deg,rgba(8,22,39,0) 0%,rgba(8,22,39,.82) 36px,rgba(8,22,39,.9) 100%)}
     .plinth-in{border-top:1px solid;border-image:var(--gild) 1}
@@ -796,6 +796,12 @@
     .sites small{display:block;color:var(--ink-mid);font:12px/1.5 var(--mono)}
     .sites input::placeholder{color:var(--ink-mid)}
     @media print{.sites{display:none}}
+    .view-tools{position:relative;flex:none;width:min(100%,820px);margin:0 auto;padding:0 var(--pad) 12px;box-sizing:border-box}
+    .view-tools input[type=url]{width:100%;box-sizing:border-box;color:inherit;background:transparent;
+      border:1px solid var(--hair);font:16px var(--mono);min-height:44px}
+    .view-tools label{cursor:pointer}
+    .view-tools button{margin:4px 0}
+    .view-tools[hidden],.view-tools input[hidden]{display:none}
     .observing{border-top:1px solid var(--hair);color:var(--ink-hi);font-size:15px}
     .observing summary{cursor:pointer;font:700 12px/44px var(--caps);letter-spacing:.12em;text-transform:uppercase}
     .observing p{margin:8px 0;font:16px/1.45 var(--serif)}
@@ -841,6 +847,10 @@
        own element, DEC-036); Constellations has its own view. Everything a
        visitor came for sits in one main landmark (DEC-053). -->
   <main>
+    <div class="observing view-tools" id="shared-banner" hidden>
+      <p id="shared-description"></p>
+      <button id="exit-shared">Return to my view</button>
+    </div>
   <div class="stage" id="stage">
     <canvas id="sky" role="img" aria-describedby="sky-transcript"
       aria-label="Live astronomical dial: the sun rides a 24-hour ring showing day, night, and the current time"></canvas>
@@ -1042,6 +1052,15 @@
   <p class="focus-context" id="focus-context" hidden>
     <span id="focus-station"></span> &middot; <b id="focus-clock"></b> <span class="zone" id="focus-zone"></span>
   </p>
+    <details id="share" class="observing view-tools">
+      <summary>Share this view</summary>
+      <p>The link opens at this instant, on hold. By default it uses the reader’s station.</p>
+      <label><input type="checkbox" id="share-area" autocomplete="off"> Include my approximate location and time zone</label>
+      <p class="guide">Anyone with the link can read the included coordinates, rounded to 0.1°. Site names stay private.</p>
+      <button id="share-copy">Copy link</button>
+      <input type="url" id="share-url" readonly hidden aria-label="View link">
+      <p role="status" id="share-result"></p>
+    </details>
   </main>
   <script type="module" src="/src/main.ts"></script>
 </body>
