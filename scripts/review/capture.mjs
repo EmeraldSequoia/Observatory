@@ -136,12 +136,17 @@ export async function capture(url, output) {
           window.scrollTo({ left: 0, top: Math.round(top), behavior: 'instant' });
         }, ledgerFrame);
         await settle(page);
-        if (state === 'month' && viewport.name === 'phone') {
+        // Leave the month frame at the top to show its date. The tablet has
+        // room for the dial and an open city search together.
+        if (state === 'loaded' && viewport.name === 'tablet') {
           await page.locator('#station').click();
           await page.locator('#city-in').fill('tokyo');
           await page.locator('#city-opt-0 .d').waitFor();
-          await page.locator('#city-in').evaluate(el => el.scrollIntoView({ block: 'center' }));
+          await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
           await settle(page);
+          const result = await page.locator('#city-opt-0').boundingBox();
+          assert(result && result.y >= 0 && result.y + result.height <= viewport.height,
+            'first city result must be fully visible in the tablet frame');
         }
         if (ledgerFrame) {
           // A picture cannot fail by itself: the rows must really be in the frame.
