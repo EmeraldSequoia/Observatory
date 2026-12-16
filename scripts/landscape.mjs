@@ -7,7 +7,7 @@ assert(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostn
 for (const engine of [chromium, webkit]) {
   const browser = await engine.launch();
   try {
-    for (const [width, height] of [[390, 844], [820, 1180], [844, 390], [1024, 768], [1180, 820], [1366, 768]]) {
+    for (const [width, height] of [[390, 844], [820, 1180], [844, 390], [721, 960], [768, 1024], [960, 640], [1023, 768], [1024, 768], [1180, 820], [1366, 768]]) {
       const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true, timezoneId: "UTC" });
       page.setDefaultTimeout(5000);
       await page.clock.setFixedTime(new Date("2026-06-21T12:00:00Z"));
@@ -19,7 +19,7 @@ for (const engine of [chromium, webkit]) {
       if (engine === chromium) await page.screenshot({ path: "web/.shots/layout-" + width + ".png" });
       assert(await el(".cell").evaluateAll(cells => cells.length === 6 &&
         cells.every(cell => cell.getBoundingClientRect().width >= 88)), "each arrow needs half a 88px cell");
-      assert(sky.width >= 320, "dial collapsed");
+      assert(sky.width >= 320, width + "px layout collapsed the dial to " + sky.width + "px");
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       if (width >= 1024) {
         assert(sky.x + sky.width <= rail.x, "dial must sit beside time controls");
