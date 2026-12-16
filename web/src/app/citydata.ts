@@ -21,6 +21,7 @@
  *              name already gives it
  */
 
+import { isKnownZone } from "../engine/civil";
 import type { CityEntry } from "./cities";
 
 /** Where the file is served, relative to the page. */
@@ -96,6 +97,10 @@ export function parseCities(raw: unknown): CityEntry[] | null {
   const cityRows = strings(file["cities"], MAX_CITIES);
   if (zones === null || countries === null || areaRows === null || cityRows === null) return null;
   if (!zones.every(isZone) || !countries.every((c) => COUNTRY.test(c))) return null;
+
+  // The browser may lack even a well-formed zone. Reject it before search
+  // tries to format a result with a clock this runtime cannot construct.
+  for (const zone of new Set(zones)) if (!isKnownZone(zone)) return null;
 
   const areas: { readonly region: string; readonly country: string; readonly tz: string }[] = [];
   for (const row of areaRows) {
