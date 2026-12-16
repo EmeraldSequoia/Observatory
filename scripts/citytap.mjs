@@ -128,6 +128,18 @@ for (const engine of ENGINES) {
       assert.match(await text(page, "#zone"), /^(GMT\+9|JST)$/);
       assert.deepEqual(errors, [], errors.join("\n"));
       say(`${vp.width}x${vp.height}: tapped (${x.toFixed(0)}, ${y.toFixed(0)}), ${visible.toFixed(0)}px of the row on screen; picked Tokyo, ${await text(page, "#timeline")}`);
+      await page.locator("#station").click();
+      await page.locator("#city-in").fill("Thiruvananthapuram");
+      await page.locator("#city-opt-0").click();
+      assert.equal(await text(page, "#station"), "Thiruvananthapuram");
+      for (const width of vp.width === 390 ? [320, 360, 390, 430] : [vp.width]) {
+        await page.setViewportSize({ width, height: vp.height });
+        assert(await page.locator("#station").evaluate(el => {
+          const box = el.getBoundingClientRect();
+          return el.scrollWidth <= el.clientWidth && box.right <= innerWidth;
+        }), `selected city name spills outside the station at ${width}px`);
+      }
+      assert.deepEqual(errors, [], errors.join("\n"));
       await context.close();
     }
   } finally {
