@@ -596,10 +596,12 @@
        thumbnail, its numerals unreadable. The dial keeps 320px (DEC-053) and
        the page scrolls instead, as Constellations already does. */
     @media screen and (min-width:721px){
-      /* Keep the dial and its centre reachable on short displays and
-         when tools expand. The instrument can outgrow a single screen. */
-      html[data-mode="day4"] body{overflow-y:auto;height:auto;min-height:100dvh}
-      html[data-mode="day4"] #stage{min-height:clamp(344px,46dvh,640px);contain:size}
+      /* On a short landscape phone keep the Earth reachable without
+         changing the resting tablet layout (DEC-057, DEC-068). */
+      @media (max-height:600px){
+        html[data-mode="day4"] body{overflow-y:auto;height:auto;min-height:100dvh}
+        html[data-mode="day4"] #stage{min-height:344px;contain:size}
+      }
       html[data-mode="planets"] body{overflow-y:auto;height:auto;min-height:100dvh}
       /* `contain:size` so the stage is sized by the column and not by the
          canvas it holds — otherwise the dial's last size becomes the stage's
