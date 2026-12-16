@@ -620,8 +620,8 @@
       body:has(.timeentry:not([hidden])){overflow-y:auto;height:auto;min-height:100dvh}
       body:has(.timeentry:not([hidden])) .stage{min-height:344px;contain:size}
   /* Keep the dial floor while the view tools and observing controls share the page (DEC-064). */
-  body:has(.observing:not([hidden])){overflow-y:auto;height:auto;min-height:100dvh}
-  body:has(.observing:not([hidden])) .stage{min-height:344px;contain:size}
+  body:has(:is(#observing,#shared-banner):not([hidden])){overflow-y:auto;height:auto;min-height:100dvh}
+  body:has(:is(#observing,#shared-banner):not([hidden])) .stage{min-height:344px;contain:size}
     }
 
     /* ————— the Constellations view: one chart, then the sky to choose from (REQ-015) —————
@@ -801,6 +801,8 @@
     .sites small{display:block;color:var(--ink-mid);font:12px/1.5 var(--mono)}
     .sites input::placeholder{color:var(--ink-mid)}
     @media print{.sites{display:none}}
+    /* Stargazer already has a TOOLS door. Keep its resting dial intact (DEC-026). */
+    html[data-mode="day4"]:has(#observing[hidden]) #view-options{display:none}
     .view-tools{position:relative;flex:none;width:min(100%,820px);margin:0 auto;padding:0 var(--pad) 12px;box-sizing:border-box}
     .view-tools input[type=url]{width:100%;box-sizing:border-box;color:inherit;background:transparent;
       border:1px solid var(--hair);font:16px var(--mono);min-height:44px}
@@ -954,7 +956,7 @@
           <button id="now" aria-label="Return to the present">NOW</button>
           <button id="freeze" aria-pressed="false" aria-label="Hold the clock where it is">HOLD</button>
           <button id="time-toggle" aria-expanded="false" aria-controls="time-entry">SET TIME</button>
-          <button id="observing-toggle" aria-label="Observing tools" aria-expanded="false" aria-controls="observing">TOOLS</button>
+          <button id="observing-toggle" aria-label="Observing tools" aria-expanded="false" aria-controls="observing view-options">TOOLS</button>
         </div>
         <!-- Typing a date and time (DEC-057): the browser's own field, so a
              phone shows its own picker. Absent until SET TIME is pressed. -->
@@ -1115,7 +1117,7 @@
   <p class="focus-context" id="focus-context" hidden>
     <span id="focus-station"></span> &middot; <b id="focus-clock"></b> <span class="zone" id="focus-zone"></span>
   </p>
-    <section class="observing view-tools" aria-label="View options">
+    <section id="view-options" class="observing view-tools" aria-label="View options">
       <div class="tool-row">
         <details id="share">
       <summary>Share this view</summary>

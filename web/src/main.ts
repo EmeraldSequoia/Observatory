@@ -48,6 +48,7 @@ window.addEventListener("hashchange", () => {
   if (location.hash.startsWith("#sky=")) location.reload();
 });
 const shared = readView(location.hash);
+const invalidLink = !shared && location.hash.startsWith("#sky=");
 if (location.hash.startsWith("#sky=")) {
   try { history.replaceState(null, "", location.pathname + location.search); } catch { /* Restricted history. */ }
 }
@@ -74,7 +75,7 @@ let stationRevision = 0;
 function moveStation(next: Station): void {
   stationRevision++;
   station = next;
-  saveStation(station);
+  if (!shared) saveStation(station);
   useZone(station.tz);
   nameStation();
   shell.showStation(station);
@@ -177,7 +178,7 @@ const shell = bind(document, {
   onOrientation: (value) => {
     midnight = value;
     try {
-      localStorage.setItem("day4.top", value ? "midnight" : "noon");
+      if (!shared) localStorage.setItem("day4.top", value ? "midnight" : "noon");
     } catch { /* Keep the choice for this visit. */ }
     tick();
   },
@@ -248,7 +249,7 @@ const shell = bind(document, {
     at: clockAt(Date.now(), offsetMillis, frozenAt).displayedUnixMillis,
     ...(area ? { station } : {}),
   }),
-  sharedArea: shared ? (shared.station ? "approximate" : "own") : null,
+  sharedArea: shared ? (shared.station ? "approximate" : "own") : invalidLink ? "invalid" : null,
   onReport: () => {
     shell.showReport(composeReport(troubles.all(), troubleEnv()));
   },
@@ -302,14 +303,14 @@ const shell = bind(document, {
   onLit: (name: string | null) => {
     lit = name;
     try {
-      localStorage.setItem(LIT_KEY, name ?? "");
+      if (!shared) localStorage.setItem(LIT_KEY, name ?? "");
     } catch {
       /* private mode: the choice simply does not persist */
     }
     if (!hinted) {
       // The first choice, however it was made, retires the hint for good.
       hinted = true;
-      markHintSeen();
+      if (!shared) markHintSeen();
       shell.showHint(false);
     }
     tick();
@@ -327,7 +328,7 @@ const shell = bind(document, {
   },
   onMode: (next: Mode) => {
     mode = next;
-    saveMode(mode);
+    if (!shared) saveMode(mode);
     shell.showMode(mode);
     // Day 4's stage may have just come back into the layout: refit before painting.
     stage = shell.fit();
