@@ -1,5 +1,6 @@
 /**
- * DEC-060 — the bundled city list: searching it, and naming any spot by it.
+ * DEC-060 — the city list: searching it, and naming any spot by it. The
+ * shipped file itself is tested in citydata.test.ts.
  */
 import { describe, expect, it } from "vitest";
 import {
@@ -10,26 +11,20 @@ import {
   fold,
   NAME_RADIUS_KM,
   placeName,
-  type CityData,
+  type CityEntry,
 } from "./cities";
-import { CITY_COUNTRIES, CITY_REGIONS, CITY_ROWS, CITY_ZONES } from "./cities-data";
 
-/** One row in the bundled format: name, ascii, region, country, lat*100, lon*100, zone. */
-const row = (name: string, ascii: string, r: number, c: number, lat: number, lon: number, z: number): string =>
-  [name, ascii, r, c, Math.round(lat * 100), Math.round(lon * 100), z].join("\t");
+const city = (name: string, ascii: string, region: string, country: string, lat: number, lon: number, tz: string): CityEntry =>
+  ({ name, ascii, region, country, lat, lon, tz });
 
-const SAMPLE: CityData = {
-  zones: ["America/Chicago", "Europe/Zurich", "America/New_York"],
-  countries: ["US", "CH"],
-  regions: ["Texas", "Zurich", "Illinois", "Missouri", "New York"],
-  rows: [
-    row("New York City", "", 4, 0, 40.71, -74.01, 2),
-    row("Fort Worth", "", 0, 0, 32.75, -97.33, 0),
-    row("Zürich", "zurich", 1, 1, 47.37, 8.55, 1),
-    row("Springfield", "", 3, 0, 37.22, -93.3, 0),
-    row("Springfield", "", 2, 0, 39.8, -89.64, 0),
-  ].join("\n"),
-};
+/** Most populous first, as the shipped list is. */
+const SAMPLE: readonly CityEntry[] = [
+  city("New York City", "", "New York", "US", 40.71, -74.01, "America/New_York"),
+  city("Fort Worth", "", "Texas", "US", 32.75, -97.33, "America/Chicago"),
+  city("Zürich", "zuerich", "Zurich", "CH", 47.37, 8.55, "Europe/Zurich"),
+  city("Springfield", "", "Missouri", "US", 37.22, -93.3, "America/Chicago"),
+  city("Springfield", "", "Illinois", "US", 39.8, -89.64, "America/Chicago"),
+];
 const index = cityIndex(SAMPLE);
 
 describe("search", () => {
@@ -80,24 +75,16 @@ describe("naming a spot by the nearest city", () => {
   });
 });
 
-describe("the bundled list (GeoNames, CC BY 4.0)", () => {
-  const real = cityIndex({ zones: CITY_ZONES, countries: CITY_COUNTRIES, regions: CITY_REGIONS, rows: CITY_ROWS });
-  it("holds the stated 12,109 cities, every zone one this browser knows", () => {
-    expect(real.size).toBe(12109);
-    for (const z of CITY_ZONES) expect(() => new Intl.DateTimeFormat("en-US", { timeZone: z })).not.toThrow();
-  });
-  it("finds well-known cities with their zones", () => {
-    const fw = real.search("fort worth")[0];
-    expect([fw?.name, fw?.region, fw?.tz]).toEqual(["Fort Worth", "Texas", "America/Chicago"]);
-    expect(real.search("tokyo")[0]?.tz).toBe("Asia/Tokyo");
-    expect(real.search("auckland")[0]?.tz).toBe("Pacific/Auckland");
-    expect(real.search("sao paulo")[0]?.name).toBe("São Paulo");
-  });
-  it("the most populous match comes first", () => {
-    expect(real.search("london")[0]?.country).toBe("GB");
-    expect(real.search("paris")[0]?.country).toBe("FR");
-  });
-  it("folding is what the index searches by", () => {
+describe("folding", () => {
+  it("is what the index searches by", () => {
     expect(fold("  Zürich ")).toBe("zurich");
+  });
+  it("a city is found by its own spelling, its folded one and GeoNames' ASCII one", () => {
+    for (const typed of ["zür", "zur", "zuer", "ZUERICH"]) expect(index.search(typed)[0]?.name).toBe("Zürich");
+  });
+  it("results carry the city alone, not how else it may be typed", () => {
+    expect(index.search("zur")[0]).toEqual({
+      name: "Zürich", region: "Zurich", country: "CH", lat: 47.37, lon: 8.55, tz: "Europe/Zurich",
+    });
   });
 });
