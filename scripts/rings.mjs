@@ -331,9 +331,12 @@ try {
     const rowSwatches = await page.evaluate(() =>
       [...document.querySelectorAll("#planets-list .pbtn .sw")].filter((sw) => sw.querySelector("canvas") !== null).length);
     assert.equal(rowSwatches, 5, `${vp.name}: ${rowSwatches} of 5 Planets rows have a ring swatch`);
-    {
-      const name = RING_ORDER.find(async (n) => (await ringTimes(page, n)) !== null) ?? "Saturn";
+    // Same fixed instant and station as Stargazer. Every ring we tapped there
+    // must also open its own row here, even if Mercury has no ring.
+    let opened = 0;
+    for (const name of RING_ORDER) {
       const times = await ringTimes(page, name);
+      if (times === null) continue;
       // `tap` scrolls to the top before it taps, so the dial has to be
       // measured from there too. The key's buttons, clicked just above, sit
       // below a 390×844 fold now that the rail carries six units and a third
@@ -348,8 +351,10 @@ try {
         pressed: b.getAttribute("aria-pressed"), expanded: b.getAttribute("aria-expanded"), open: !b.nextElementSibling.hidden,
       }));
       assert.deepEqual(row, { pressed: "true", expanded: "true", open: true }, `${vp.name}: a ring tap in Planets did not open ${name}'s row`);
+      opened++;
       console.log(`  Planets: a tap on ${name}'s ring opens its row`);
     }
+    assert.equal(opened, tapped, `${vp.name}: Planets must exercise every available ring`);
 
     assert.deepEqual(errors, [], `${vp.name}: browser errors`);
     await context.close();

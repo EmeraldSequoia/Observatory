@@ -183,6 +183,38 @@ try {
     await page.close();
     console.log(engine.name(), width, "observing controls passed");
   }
+  // DEC-060, DEC-062. Cross New Year on the station clock while the
+  // device is still on December 31. Check the editable instant both ways.
+  for (const [city, utc] of [
+    ["Tokyo", "2026-12-31T14:59:59Z"],
+    ["London", "2026-12-31T23:59:59Z"],
+    ["Dallas", "2027-01-01T05:59:59Z"],
+  ]) {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 },
+      timezoneId: "America/Los_Angeles", hasTouch: true, isMobile: true });
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.clock.setFixedTime(new Date(utc));
+    await page.goto(url.href, { waitUntil: "networkidle" });
+    await page.locator("#station").tap();
+    await page.locator("#city-in").fill(city);
+    await page.locator("#city-opt-0").tap();
+    assert.equal(await page.locator("#station").innerText(), city);
+    await page.locator("#freeze").tap();
+    await page.locator("#time-toggle").tap();
+    const field = page.locator("#time-input");
+    const last = "2026-12-31T23:59:59";
+    assert.equal(await field.inputValue(), last, city);
+    await page.getByRole("button", { name: "Forward one second", exact: true }).tap();
+    assert.match(await field.inputValue(), /^2027-01-01T00:00(:00)?$/, city);
+    assert.match(await page.locator("#when").innerText(), /^Fri Jan 1, 2027 · 12:00:00 am$/, city);
+    await page.getByRole("button", { name: "Back one second", exact: true }).tap();
+    assert.equal(await field.inputValue(), last, city);
+    assert.deepEqual(errors, []);
+    await page.close();
+    console.log(engine.name(), city, "New Year round trip passed");
+  }
 } finally {
   await browser.close();
 }
